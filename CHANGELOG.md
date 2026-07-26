@@ -4,6 +4,18 @@ Notable changes to QR Snip are documented here. The project follows [Semantic Ve
 
 ## [Unreleased]
 
+## [0.2.1] - 2026-07-26
+
+### Added
+
+- Local browser-native QR detection fallback when inline worker startup or runtime fails
+- Opt-in in-memory decoder diagnostics with the exact crop sent for scanning
+
+### Changed
+
+- Improved bounded decode retries for tightly clipped, low-contrast, and small QR codes
+- Expanded documentation and security guidance for local fallback and diagnostic preview lifetime
+
 ## [0.2.0] - 2026-07-24
 
 ### Added
@@ -56,6 +68,7 @@ Notable changes to QR Snip are documented here. The project follows [Semantic Ve
 - Screenshots and payloads remain in memory and are not uploaded or persisted
 - Generated manifests are checked for least-privilege permissions and exposed runtime surfaces
 
-[Unreleased]: https://github.com/alwinpamintuan/qr-snip/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/alwinpamintuan/qr-snip/compare/v0.2.1...HEAD
+[0.2.1]: https://github.com/alwinpamintuan/qr-snip/releases/tag/v0.2.1
 [0.2.0]: https://github.com/alwinpamintuan/qr-snip/releases/tag/v0.2.0
 [0.1.0]: https://github.com/alwinpamintuan/qr-snip/releases/tag/v0.1.0
