@@ -43,6 +43,17 @@ test('pointer geometry stays direct while scan progress and result motion remain
   await expect(selection).toHaveAttribute('aria-hidden', 'true');
 });
 
+test('decoder diagnostics show the exact local image crop sent for scanning', async ({ page }) => {
+  await page.goto('/harness/?scenario=not-found&diagnostics=1');
+  await completeKeyboardSelection(page);
+
+  await expect(page.getByRole('heading', { name: 'Try a wider selection' })).toBeVisible();
+  const preview = page.getByRole('img', { name: 'Exact image crop sent to the QR decoder' });
+  await expect(preview).toBeVisible();
+  await expect(preview).toHaveAttribute('src', /^data:image\/png;base64,/);
+  await expect(page.locator('.decoder-diagnostics-summary')).toContainText(/Decoder: \d+ ms · 240 × 240 px/);
+});
+
 test('reduced motion preserves final states without repeating scan effects', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto('/harness/?scenario=slow');

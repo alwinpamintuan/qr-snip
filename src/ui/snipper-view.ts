@@ -61,7 +61,11 @@ export type ResultPresentation = Readonly<{
   review?: SecurityReviewPresentation;
   hostname?: Readonly<{ ascii: string; unicode: string }>;
   isWarning: boolean;
-  diagnostics?: string;
+  diagnostics?: Readonly<{
+    summary: string;
+    previewUrl?: string;
+    previewAlt: string;
+  }>;
   summary?: readonly SummaryFieldPresentation[];
   actions: readonly ResultAction[];
 }>;
@@ -213,7 +217,12 @@ export class SnipperView {
     summary.replaceChildren(...(presentation.summary ?? []).map((field) => this.createSummaryRow(field)));
     const diagnostics = this.resultCard.querySelector<HTMLElement>('.decoder-diagnostics')!;
     diagnostics.hidden = !presentation.diagnostics;
-    diagnostics.textContent = presentation.diagnostics ?? '';
+    diagnostics.querySelector<HTMLElement>('.decoder-diagnostics-summary')!.textContent
+      = presentation.diagnostics?.summary ?? '';
+    const preview = diagnostics.querySelector<HTMLImageElement>('.decoder-preview')!;
+    preview.hidden = !presentation.diagnostics?.previewUrl;
+    preview.alt = presentation.diagnostics?.previewAlt ?? '';
+    preview.src = presentation.diagnostics?.previewUrl ?? '';
     const hostname = this.resultCard.querySelector<HTMLElement>('.hostname-row')!;
     if (presentation.hostname) {
       hostname.hidden = false;
@@ -336,6 +345,7 @@ export class SnipperView {
       this.resultCard.querySelector<HTMLElement>('.hostname-row:not([hidden])'),
       this.resultCard.querySelector<HTMLElement>('.result-summary:not([hidden])'),
       this.resultCard.querySelector<HTMLElement>('.result-value:not([hidden])'),
+      this.resultCard.querySelector<HTMLElement>('.decoder-diagnostics:not([hidden])'),
       this.resultCard.querySelector<HTMLElement>('.security-review:not([hidden])'),
       this.resultCard.querySelector<HTMLElement>('.result-actions'),
     ].filter((element): element is HTMLElement => Boolean(element));
@@ -406,7 +416,10 @@ export class SnipperView {
           </div>
           <dl class="result-summary" hidden></dl>
           <div class="result-value" tabindex="0"></div>
-          <p class="decoder-diagnostics" hidden></p>
+          <figure class="decoder-diagnostics" hidden>
+            <img class="decoder-preview" alt="" hidden>
+            <figcaption class="decoder-diagnostics-summary"></figcaption>
+          </figure>
           <div class="security-review" tabindex="0" hidden>
             <section class="review-section">
               <span class="review-label"></span>

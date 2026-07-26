@@ -18,7 +18,7 @@ export const MESSAGE_KEYS = [
   'keyboardSelectionStarted', 'selectionAnnouncement', 'galleryTitle', 'galleryEyebrow',
   'galleryHero', 'galleryDescription', 'galleryActions', 'galleryStatus',
   'galleryResultSurface', 'galleryReady', 'galleryPreview', 'galleryExampleResult',
-  'decoderDiagnosticsSummary', 'optionsTitle', 'onboardingTitle', 'onboardingIntro', 'onboardingEducationLabel',
+  'decoderDiagnosticsSummary', 'decoderPreviewAlt', 'optionsTitle', 'onboardingTitle', 'onboardingIntro', 'onboardingEducationLabel',
   'onboardingActivateTitle', 'onboardingActivateDescription', 'onboardingPrivacyTitle',
   'onboardingPrivacyDescription', 'onboardingPreviewTitle', 'onboardingPreviewDescription',
   'onboardingRestrictedTitle', 'onboardingRestrictedDescription', 'themeSettingLabel', 'themeSettingDescription', 'themeSystemOption',

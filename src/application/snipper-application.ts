@@ -20,7 +20,7 @@ export class SnipperApplication {
   private invocationId = '';
   private decodeController: AbortController | null = null;
   private settings: Settings = DEFAULT_SETTINGS;
-  private diagnostics: string | undefined;
+  private diagnostics: Readonly<{ summary: string; previewUrl?: string }> | undefined;
 
   constructor(
     private readonly view: SnipperView,
@@ -103,14 +103,22 @@ export class SnipperApplication {
       this.view.snapshotDimensions,
     );
     const startedAt = performance.now();
-    const outcome = await this.decoder.decode(this.screenshotUrl, crop, this.decodeController.signal);
+    const outcome = await this.decoder.decode(
+      this.screenshotUrl,
+      crop,
+      this.decodeController.signal,
+      { captureDiagnostics: this.settings.decoderDiagnostics },
+    );
     if (!this.screenshotUrl || invocationId !== this.invocationId) return;
     this.view.setBusy(false);
-    this.diagnostics = this.settings.decoderDiagnostics
-      ? this.t('decoderDiagnosticsSummary', [
-        String(Math.round(performance.now() - startedAt)), String(crop.sw), String(crop.sh),
-      ])
-      : undefined;
+    const decodedWidth = outcome.diagnostics?.width ?? crop.sw;
+    const decodedHeight = outcome.diagnostics?.height ?? crop.sh;
+    this.diagnostics = this.settings.decoderDiagnostics ? {
+      summary: this.t('decoderDiagnosticsSummary', [
+        String(Math.round(performance.now() - startedAt)), String(decodedWidth), String(decodedHeight),
+      ]),
+      ...(outcome.diagnostics?.previewUrl ? { previewUrl: outcome.diagnostics.previewUrl } : {}),
+    } : undefined;
     if (outcome.ok) {
       this.previewResult(interpretResult(outcome.value));
     } else if (outcome.reason !== 'cancelled') {
@@ -141,7 +149,10 @@ export class SnipperApplication {
       ...(result.fields ? { summary: result.fields.map((field) => this.presentField(field)) } : {}),
       ...(linkSecurity ? { hostname: linkSecurity.hostname } : {}),
       isWarning: false,
-      ...(this.diagnostics ? { diagnostics: this.diagnostics } : {}),
+      ...(this.diagnostics ? { diagnostics: {
+        ...this.diagnostics,
+        previewAlt: this.t('decoderPreviewAlt'),
+      } } : {}),
       actions: [
         { label: this.t('scanAnotherAction'), icon: 'refresh', onSelect: () => this.reset() },
         { label: this.t('copyAction'), icon: 'copy', onSelect: () => void this.copyValue(result.value) },
@@ -176,7 +187,10 @@ export class SnipperApplication {
       },
       hostname: assessment.hostname,
       isWarning: true,
-      ...(this.diagnostics ? { diagnostics: this.diagnostics } : {}),
+      ...(this.diagnostics ? { diagnostics: {
+        ...this.diagnostics,
+        previewAlt: this.t('decoderPreviewAlt'),
+      } } : {}),
       actions: [
         { label: this.t('scanAnotherAction'), icon: 'refresh', onSelect: () => this.reset() },
         { label: this.t('copyInsteadAction'), icon: 'copy', onSelect: () => void this.copyValue(result.value) },
@@ -195,7 +209,10 @@ export class SnipperApplication {
           : this.t('imageErrorMessage'),
       value: this.t('selectionHelp'),
       isWarning: true,
-      ...(this.diagnostics ? { diagnostics: this.diagnostics } : {}),
+      ...(this.diagnostics ? { diagnostics: {
+        ...this.diagnostics,
+        previewAlt: this.t('decoderPreviewAlt'),
+      } } : {}),
       actions: [
         { label: this.t('cancelAction'), onSelect: () => this.destroy() },
         { label: this.t('tryAgainAction'), icon: 'refresh', filled: true, onSelect: () => this.reset() },

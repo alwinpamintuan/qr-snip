@@ -1,6 +1,8 @@
 import englishMessages from '../../public/_locales/en/messages.json';
 import { SnipperApplication } from '../../src/application/snipper-application';
-import type { DecodeOutcome, QrDecoder } from '../../src/core/decode';
+import type { DecodeOptions, DecodeOutcome, QrDecoder } from '../../src/core/decode';
+import type { PixelCrop } from '../../src/core/selection';
+import { DEFAULT_SETTINGS } from '../../src/core/settings';
 import { createI18n, type MessageCatalog } from '../../src/i18n/messages';
 import { SnipperView } from '../../src/ui/snipper-view';
 
@@ -42,14 +44,31 @@ const browserMock = {
 (globalThis as unknown as { browser: typeof browserMock }).browser = browserMock;
 
 class DeterministicDecoder implements QrDecoder {
-  async decode(_screenshotUrl: string, _crop: unknown, signal: AbortSignal): Promise<DecodeOutcome> {
+  async decode(
+    screenshotUrl: string,
+    crop: PixelCrop,
+    signal: AbortSignal,
+    options?: DecodeOptions,
+  ): Promise<DecodeOutcome> {
     await new Promise((resolve) => window.setTimeout(resolve, query.get('scenario') === 'slow' ? 350 : 30));
     if (signal.aborted) return { ok: false, reason: 'cancelled' };
+    const diagnostics = options?.captureDiagnostics ? {
+      diagnostics: {
+        previewUrl: screenshotUrl,
+        crop,
+        width: crop.sw,
+        height: crop.sh,
+      },
+    } : {};
     const scenario = query.get('scenario') ?? 'happy';
-    if (scenario === 'not-found') return { ok: false, reason: 'not-found' };
-    if (scenario === 'suspicious') return { ok: true, value: 'http://user:pass@192.168.1.4:8080/path' };
-    if (scenario === 'wifi') return { ok: true, value: 'WIFI:T:WPA;S:Guest network;P:local-secret;H:false;;' };
-    return { ok: true, value: 'https://example.com/qr-snip' };
+    if (scenario === 'not-found') return { ok: false, reason: 'not-found', ...diagnostics };
+    if (scenario === 'suspicious') {
+      return { ok: true, value: 'http://user:pass@192.168.1.4:8080/path', ...diagnostics };
+    }
+    if (scenario === 'wifi') {
+      return { ok: true, value: 'WIFI:T:WPA;S:Guest network;P:local-secret;H:false;;', ...diagnostics };
+    }
+    return { ok: true, value: 'https://example.com/qr-snip', ...diagnostics };
   }
 
   destroy(): void {}
@@ -73,5 +92,8 @@ function createScreenshot(): string {
 
 const i18n = createI18n(catalog);
 const application = new SnipperApplication(new SnipperView(i18n, 'open'), i18n.t, new DeterministicDecoder());
-application.start(crypto.randomUUID(), createScreenshot());
+application.start(crypto.randomUUID(), createScreenshot(), {
+  ...DEFAULT_SETTINGS,
+  decoderDiagnostics: query.get('diagnostics') === '1',
+});
 state.textContent = 'Harness ready';

@@ -28,7 +28,35 @@ export const SNIPPER_STYLES = `${THEME_TOKEN_STYLES}${String.raw`
   }
 
   .decoder-diagnostics {
-    margin: -2px 2px 4px;
+    display: grid;
+    gap: 8px;
+    margin: 12px 2px 4px;
+  }
+
+  .decoder-diagnostics[hidden],
+  .decoder-preview[hidden] {
+    display: none;
+  }
+
+  .decoder-preview {
+    display: block;
+    width: auto;
+    max-width: 100%;
+    height: auto;
+    max-height: 360px;
+    margin-inline: auto;
+    object-fit: contain;
+    image-rendering: pixelated;
+    background:
+      linear-gradient(45deg, color-mix(in srgb, var(--qr-outline) 12%, transparent) 25%, transparent 25% 75%, color-mix(in srgb, var(--qr-outline) 12%, transparent) 75%),
+      linear-gradient(45deg, color-mix(in srgb, var(--qr-outline) 12%, transparent) 25%, transparent 25% 75%, color-mix(in srgb, var(--qr-outline) 12%, transparent) 75%);
+    background-position: 0 0, 6px 6px;
+    background-size: 12px 12px;
+    border: 1px solid color-mix(in srgb, var(--qr-outline) 32%, transparent);
+    border-radius: var(--qr-shapes-medium);
+  }
+
+  .decoder-diagnostics-summary {
     color: var(--qr-on-surface-variant);
     font-size: var(--qr-typography-caption-size);
     font-variant-numeric: tabular-nums;
