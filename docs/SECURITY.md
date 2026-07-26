@@ -21,7 +21,7 @@ Only `activeTab`, `scripting`, and `storage` are declared. `storage` contains on
 
 ### Local-only processing
 
-The browser generates the screenshot, the content script extracts only the bounded selected crop, and an inline worker runs `jsQR` over the transferred RGBA buffer. Product runtime code makes no network request. Screenshots and decoded payloads are not persisted. Opt-in decoder diagnostics display only elapsed time and selected pixel dimensions in memory. Closing the overlay aborts decoding, terminates the worker, removes DOM nodes, and releases screenshot, canvas, and application references.
+The browser generates the screenshot, the content script extracts only the bounded selected crop, and an inline worker runs `jsQR` over a transferred RGBA buffer. If page policy blocks that worker, supported browsers may use their local native QR detector over the same bounded pixels. Product runtime code makes no network request. Screenshots and decoded payloads are not persisted. Opt-in decoder diagnostics display elapsed time, pixel dimensions, and the exact attempted crop in memory. Closing the overlay aborts decoding, terminates the worker, removes DOM nodes, and releases screenshot, canvas, preview, and application references.
 
 ### Safe rendering
 
@@ -62,7 +62,7 @@ These heuristics do not claim to detect phishing. They add understandable contex
 | Internationalized-domain homograph | Credential theft | Punycode warning and exact destination preview | Consider showing both Unicode and ASCII domain forms with a vetted library. |
 | Host page imitates QR Snip | User confusion | QR Snip asks for no credentials and keeps a consistent toolbar-initiated flow | Page overlays cannot be made impossible. Store copy should tell users the extension never asks them to sign in. |
 | Host page interferes with overlay | Incorrect selection or spoofing | Isolated content world, closed Shadow Root, frozen captured image, maximum z-index | Browser/page accessibility layers may still conflict; test hostile CSS/DOM mutation fixtures. |
-| Screenshot contains sensitive data | Privacy exposure | In-memory only; no logs/storage/network; explicit activation; selected RGBA buffer transferred to a worker | Other extensions or a compromised browser are outside this boundary. Continue profiling data lifetime and heap cleanup. |
+| Screenshot contains sensitive data | Privacy exposure | In-memory only; no logs/storage/network; explicit activation; bounded crop; diagnostic preview is opt-in | Other extensions or a compromised browser are outside this boundary. Continue profiling data lifetime and heap cleanup. |
 | Oversized 4K/high-DPI image causes memory pressure | Tab instability | Visible viewport only; selected-crop canvas; 4,096-dimension and 4,000,000-pixel decode limits; worker cancellation | The full captured PNG remains in memory while the overlay is open. Profile representative high-DPI screens before each major release. |
 | Message spoofing by another extension/page | Unauthorized navigation | WebExtension runtime messaging is isolated; message shape and protocol are checked | If external messaging is ever added, authenticate sender and keep it disabled by default. |
 | Dependency compromise | Build/runtime compromise | Small runtime dependency set, frozen lockfile installs, production audit, pinned CI runtime, CycloneDX SBOM, and signed GitHub provenance | Registry advisories and build-platform trust remain external dependencies; inspect lockfile and attestation changes. |

@@ -16,7 +16,7 @@ It runs on Chromium-based browsers and Firefox, performs decoding locally, and u
 - **Safe payload actions:** Copy is available for every successful scan. Open is restricted to reviewed `http`, `https`, `mailto`, and `tel` values and is validated again by the background worker.
 - **Fast retry:** scan another area from the same frozen capture without taking a new screenshot.
 - **Accurate coordinate mapping:** selection coordinates are translated from viewport pixels to captured-image pixels across browser zoom and display scaling.
-- **Responsive decoding:** RGBA data is transferred to a cancellable worker with explicit dimension and pixel budgets.
+- **Responsive decoding:** RGBA data is transferred to a cancellable worker with explicit dimension and pixel budgets, with a local native fallback for pages that block worker startup.
 - **Page isolation:** the interface runs inside a closed Shadow Root so host-page CSS cannot restyle extension controls.
 - **Cross-browser builds:** one TypeScript codebase produces Chromium Manifest V3 and Firefox Manifest V3 packages.
 
@@ -159,7 +159,7 @@ Use `pnpm check` while developing and run `pnpm check:full` before submitting a 
 
 ## Technical overview
 
-QR Snip is built with WXT and strict TypeScript. The background worker owns privileged WebExtension operations. A runtime-injected content script owns the frozen capture, pointer/keyboard selection, result preview, and application orchestration. Pixel decoding runs in an inline worker, while geometry, message validation, result classification, and link assessment remain pure modules covered by Vitest. Playwright covers the real Chromium action path and deterministic Chromium/Firefox application flows.
+QR Snip is built with WXT and strict TypeScript. The background worker owns privileged WebExtension operations. A runtime-injected content script owns the frozen capture, pointer/keyboard selection, result preview, and application orchestration. Pixel decoding normally runs in an inline worker; a browser-native QR detector provides a local fallback when page policy blocks that worker. Geometry, message validation, result classification, and link assessment remain pure modules covered by Vitest. Playwright covers the real Chromium action path and deterministic Chromium/Firefox application flows.
 
 ```mermaid
 flowchart LR

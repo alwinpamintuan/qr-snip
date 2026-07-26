@@ -157,7 +157,7 @@ Application cleanup aborts active decoding, terminates the worker, detaches poin
 
 ## 5. Decoder pipeline and resource budgets
 
-The page's main thread loads the browser-produced PNG, draws only the selected crop into a temporary canvas, reads its RGBA pixels, resets the canvas allocation, and transfers the underlying `ArrayBuffer` to the inline worker.
+The page's main thread loads the browser-produced PNG, draws only the selected crop into a temporary canvas, and reads its RGBA pixels. A copy of the buffer transfers to the inline worker while the source remains available for the browser-native fallback when strict page policy blocks worker startup.
 
 Current hard limits are:
 
@@ -220,7 +220,7 @@ The host page can visually imitate an extension overlay. QR Snip must therefore 
 - Firefox is configured for version 140+ so the current `captureVisibleTab` permission behavior and AMO no-data declaration are available.
 - Firefox and Chromium differ in restricted URLs, temporary loading, action errors, and extension debugging.
 - WXT's inline-worker output is used because a worker started from a page-world URL can violate extension-origin and packaging constraints.
-- The native `BarcodeDetector` API is not a required dependency because availability and supported formats vary across browsers. It may be evaluated only as an optional, corpus-tested fast path.
+- The native `BarcodeDetector` API is an optional fallback when strict page policy blocks the inline worker. It is not required for normal operation because availability and supported formats vary across browsers.
 - Firefox does not implement Chromium's incognito split mode; QR Snip declares no special incognito behavior.
 
 Treat failed capture or injection on a privileged page as an expected platform result with a recovery message, not as a reason to request broad host access.
@@ -231,12 +231,13 @@ Treat failed capture or injection on a privileged page as an expected platform r
 2. The background sends it to the current tab with a unique invocation ID.
 3. The application holds the URL only while the overlay is open.
 4. A temporary canvas contains only the bounded selected crop.
-5. The RGBA buffer transfers to the inline worker rather than being cloned.
-6. The worker returns a decoded string or local failure category.
-7. `destroy()` aborts work, terminates the worker, removes the host, and clears references.
-8. No page-derived data is written to storage or sent over the network.
+5. A copied RGBA buffer transfers to the inline worker; the bounded source remains available only for a native-detector fallback.
+6. The worker or local native detector returns a decoded string or local failure category.
+7. Opt-in diagnostics may render the exact attempted crop as an in-memory data URL.
+8. `destroy()` aborts work, terminates the worker, removes the host, and clears image and preview references.
+9. No page-derived data is written to storage or sent over the network.
 
-Do not retain data for diagnostics. Tests and logs may identify synthetic fixture IDs but must not emit image buffers or decoded real-world values.
+Do not persist or log diagnostic data. Tests and logs may identify synthetic fixture IDs but must not emit image buffers or decoded real-world values.
 
 ## 10. Extension points
 

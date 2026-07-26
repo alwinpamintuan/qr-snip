@@ -46,7 +46,7 @@ Follow SOLID and DRY principles at the repository's actual boundaries:
 - Keep application sequencing in `src/application/`.
 - Keep geometry, classification, message guards, and security assessment pure where possible.
 - Keep `src/ui/` responsible for presentation and gestures, not navigation policy.
-- Run CPU-intensive pixel work in the decoder worker, not on the page's main thread.
+- Run CPU-intensive pixel work in the decoder worker, not on the page's main thread; keep any browser-native fallback bounded to worker startup/runtime failures.
 - Add new decoders or result interpreters behind focused interfaces rather than expanding a controller with format-specific branches.
 - Share security decisions through one implementation and validate them again at the privileged boundary.
 - Prefer precise domain names, discriminated unions, explicit return types, and short single-purpose functions.

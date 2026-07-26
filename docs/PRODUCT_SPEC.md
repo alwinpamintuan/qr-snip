@@ -99,7 +99,7 @@ The captured frame is frozen and dimmed. A floating instruction pill gives “Dr
 
 ### State D — decoding
 
-On pointer release, the instruction changes to “Scanning selection…” and states that processing remains on the device. The selected RGBA buffer is transferred to a worker, and the interface remains responsive and cancellable.
+On pointer release, the instruction changes to “Scanning selection…” and states that processing remains on the device. The selected RGBA buffer is transferred to a worker, and the interface remains responsive and cancellable. If strict page policy prevents worker startup, supported browsers retry through their local native QR detector.
 
 ### State E — result preview
 
