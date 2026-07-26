@@ -18,6 +18,8 @@ export const MIN_SELECTION_SIZE = 20;
 export const DEFAULT_KEYBOARD_SELECTION_SIZE = 240;
 export const KEYBOARD_SELECTION_STEP = 8;
 export const KEYBOARD_SELECTION_FAST_STEP = 32;
+const DECODE_CROP_PADDING_RATIO = .125;
+const MIN_DECODE_CROP_PADDING = 16;
 
 export type SelectionBounds = Readonly<{ width: number; height: number }>;
 export type SelectionAdjustment = Readonly<{
@@ -101,6 +103,29 @@ export function toPixelCrop(
   const sy = Math.max(0, Math.floor(rect.y * scaleY));
   const right = Math.min(image.width, Math.ceil((rect.x + rect.width) * scaleX));
   const bottom = Math.min(image.height, Math.ceil((rect.y + rect.height) * scaleY));
+
+  return {
+    sx,
+    sy,
+    sw: Math.max(1, right - sx),
+    sh: Math.max(1, bottom - sy),
+  };
+}
+
+export function expandPixelCrop(
+  crop: PixelCrop,
+  image: Readonly<{ width: number; height: number }>,
+): PixelCrop {
+  if (image.width <= 0 || image.height <= 0) {
+    throw new RangeError('Image dimensions must be positive.');
+  }
+
+  const paddingX = Math.max(MIN_DECODE_CROP_PADDING, Math.ceil(crop.sw * DECODE_CROP_PADDING_RATIO));
+  const paddingY = Math.max(MIN_DECODE_CROP_PADDING, Math.ceil(crop.sh * DECODE_CROP_PADDING_RATIO));
+  const sx = Math.max(0, crop.sx - paddingX);
+  const sy = Math.max(0, crop.sy - paddingY);
+  const right = Math.min(image.width, crop.sx + crop.sw + paddingX);
+  const bottom = Math.min(image.height, crop.sy + crop.sh + paddingY);
 
   return {
     sx,

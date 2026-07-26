@@ -1,5 +1,5 @@
 import jsQR from 'jsqr';
-import { MAX_DECODE_PIXELS } from './decode-limits';
+import { MAX_DECODE_DIMENSION, MAX_DECODE_PIXELS } from './decode-limits';
 
 export type RgbaImage = Readonly<{
   data: Uint8ClampedArray;
@@ -14,14 +14,22 @@ export function decodeRgba(image: RgbaImage): string | null {
   const direct = runDecoder(image);
   if (direct) return direct;
 
+  let retryImage = image;
   if (image.width * image.height > RETRY_DECODE_PIXELS) {
-    const retried = runDecoder(scaleToPixelBudget(image, RETRY_DECODE_PIXELS));
+    retryImage = scaleToPixelBudget(image, RETRY_DECODE_PIXELS);
+    const retried = runDecoder(retryImage);
     if (retried) return retried;
   }
 
-  if (Math.min(image.width, image.height) >= 320) return null;
-  const enlarged = scaleNearest(image, 2);
-  return runDecoder(enlarged);
+  const normalized = normalizeContrast(retryImage);
+  if (normalized) {
+    const retried = runDecoder(normalized);
+    if (retried) return retried;
+  }
+
+  if (Math.min(retryImage.width, retryImage.height) >= 320) return null;
+  const enlarged = scaleUpForRetry(retryImage);
+  return enlarged ? runDecoder(enlarged) : null;
 }
 
 function assertImage(image: RgbaImage): void {
@@ -37,6 +45,53 @@ function runDecoder(image: RgbaImage): string | null {
   return jsQR(image.data, image.width, image.height, { inversionAttempts: 'attemptBoth' })?.data || null;
 }
 
+function normalizeContrast(image: RgbaImage): RgbaImage | null {
+  const histogram = new Uint32Array(256);
+  const pixelCount = image.width * image.height;
+  for (let offset = 0; offset < image.data.length; offset += 4) {
+    const value = luminance(image.data, offset);
+    histogram[value] = (histogram[value] ?? 0) + 1;
+  }
+
+  const cutoff = Math.max(1, Math.floor(pixelCount * .01));
+  const low = percentile(histogram, cutoff, false);
+  const high = percentile(histogram, cutoff, true);
+  if (high - low < 8) return null;
+
+  const data = new Uint8ClampedArray(image.data.length);
+  const scale = 255 / (high - low);
+  for (let offset = 0; offset < image.data.length; offset += 4) {
+    const value = Math.round((luminance(image.data, offset) - low) * scale);
+    const normalized = Math.min(255, Math.max(0, value));
+    data[offset] = normalized;
+    data[offset + 1] = normalized;
+    data[offset + 2] = normalized;
+    data[offset + 3] = image.data[offset + 3] ?? 255;
+  }
+  return { data, width: image.width, height: image.height };
+}
+
+function luminance(data: Uint8ClampedArray, offset: number): number {
+  return Math.round(
+    .2126 * (data[offset] ?? 0)
+    + .7152 * (data[offset + 1] ?? 0)
+    + .0722 * (data[offset + 2] ?? 0),
+  );
+}
+
+function percentile(histogram: Uint32Array, cutoff: number, descending: boolean): number {
+  let count = 0;
+  for (
+    let value = descending ? histogram.length - 1 : 0;
+    descending ? value >= 0 : value < histogram.length;
+    value += descending ? -1 : 1
+  ) {
+    count += histogram[value] ?? 0;
+    if (count >= cutoff) return value;
+  }
+  return descending ? 255 : 0;
+}
+
 function scaleToPixelBudget(image: RgbaImage, pixelBudget: number): RgbaImage {
   const scale = Math.sqrt(pixelBudget / (image.width * image.height));
   return scaleNearestDimensions(
@@ -46,8 +101,16 @@ function scaleToPixelBudget(image: RgbaImage, pixelBudget: number): RgbaImage {
   );
 }
 
-function scaleNearest(image: RgbaImage, scale: number): RgbaImage {
-  return scaleNearestDimensions(image, image.width * scale, image.height * scale);
+function scaleUpForRetry(image: RgbaImage): RgbaImage | null {
+  const dimensionScale = MAX_DECODE_DIMENSION / Math.max(image.width, image.height);
+  const pixelScale = Math.sqrt(MAX_DECODE_PIXELS / (image.width * image.height));
+  const scale = Math.min(2, dimensionScale, pixelScale);
+  if (scale <= 1) return null;
+  return scaleNearestDimensions(
+    image,
+    Math.max(1, Math.floor(image.width * scale)),
+    Math.max(1, Math.floor(image.height * scale)),
+  );
 }
 
 function scaleNearestDimensions(image: RgbaImage, width: number, height: number): RgbaImage {

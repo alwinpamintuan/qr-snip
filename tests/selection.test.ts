@@ -3,6 +3,7 @@ import {
   adjustSelection,
   centeredSelection,
   clampPoint,
+  expandPixelCrop,
   isUsableSelection,
   rectFromPoints,
   toPixelCrop,
@@ -41,6 +42,20 @@ describe('selection geometry', () => {
       { width: 100, height: 100 },
       { width: 200, height: 200 },
     )).toEqual({ sx: 190, sy: 190, sw: 10, sh: 10 });
+  });
+
+  it('expands a decode crop enough to recover a tightly clipped QR edge', () => {
+    expect(expandPixelCrop(
+      { sx: 271, sy: 325, sw: 450, sh: 462 },
+      { width: 960, height: 960 },
+    )).toEqual({ sx: 214, sy: 267, sw: 564, sh: 578 });
+  });
+
+  it('clamps expanded decode crops to the screenshot bounds', () => {
+    expect(expandPixelCrop(
+      { sx: 0, sy: 5, sw: 100, sh: 80 },
+      { width: 120, height: 100 },
+    )).toEqual({ sx: 0, sy: 0, sw: 116, sh: 100 });
   });
 
   it('creates a centered keyboard selection within small and large viewports', () => {

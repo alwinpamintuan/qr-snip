@@ -1,3 +1,5 @@
+import QRCode from 'qrcode';
+import { PNG } from 'pngjs';
 import { describe, expect, it } from 'vitest';
 import { constrainedDimensions, MAX_DECODE_PIXELS } from '../src/core/decode-limits';
 import { decodeRgba } from '../src/core/decode-pipeline';
@@ -17,5 +19,20 @@ describe('RGBA decode pipeline', () => {
     const width = 100;
     const height = 100;
     expect(decodeRgba({ data: new Uint8ClampedArray(width * height * 4).fill(255), width, height })).toBeNull();
+  });
+
+  it('recovers a low-contrast QR code with a bounded contrast retry', async () => {
+    const payload = 'https://example.com/low-contrast';
+    const png = PNG.sync.read(await QRCode.toBuffer(payload, {
+      width: 320,
+      margin: 4,
+      color: { dark: '#828282ff', light: '#aaaaaaff' },
+    }));
+
+    expect(decodeRgba({
+      data: new Uint8ClampedArray(png.data),
+      width: png.width,
+      height: png.height,
+    })).toBe(payload);
   });
 });
