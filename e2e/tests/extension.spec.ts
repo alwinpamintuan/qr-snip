@@ -26,12 +26,15 @@ test.afterAll(async () => {
 });
 
 test('browser action activates one real extension overlay across reinvocation', async () => {
+  const overlay = fixturePage.locator('[id^="qr-snip-"]');
   await triggerAction();
-  await expect(fixturePage.locator('[id^="qr-snip-"]')).toHaveCount(1);
+  await expect(overlay).toHaveCount(1);
+  await overlay.evaluate((element) => { (element as HTMLElement).dataset.testGeneration = 'previous'; });
   await triggerAction();
-  await expect(fixturePage.locator('[id^="qr-snip-"]')).toHaveCount(1);
+  await expect(fixturePage.locator('[data-test-generation="previous"]')).toHaveCount(0);
+  await expect(overlay).toHaveCount(1);
   await fixturePage.keyboard.press('Escape');
-  await expect(fixturePage.locator('[id^="qr-snip-"]')).toHaveCount(0);
+  await expect(overlay).toHaveCount(0);
 });
 
 async function triggerAction(): Promise<void> {
@@ -93,8 +96,8 @@ test('onboarding explains the privacy model and options persist locally', async 
       .map((element) => element.getBoundingClientRect().height),
     switchSize: (() => {
       const switchElement = document.querySelector('.toggle-field i')!;
-      const bounds = switchElement.getBoundingClientRect();
-      return { width: bounds.width, height: bounds.height };
+      const styles = getComputedStyle(switchElement);
+      return { width: Number.parseFloat(styles.width), height: Number.parseFloat(styles.height) };
     })(),
   }));
   expect(metrics.helperFontSizes.every((size) => size === 12)).toBe(true);

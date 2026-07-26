@@ -36,6 +36,8 @@ jobs:
           cache: pnpm
           cache-dependency-path: pnpm-lock.yaml
       - run: pnpm install --frozen-lockfile
+      - name: Install browser test dependencies
+        run: pnpm exec playwright install --with-deps chromium firefox
       - name: Verify tagged source
         run: pnpm check:full
       - name: Audit production dependencies

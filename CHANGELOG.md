@@ -4,6 +4,13 @@ Notable changes to QR Snip are documented here. The project follows [Semantic Ve
 
 ## [Unreleased]
 
+## [0.2.2] - 2026-07-26
+
+### Fixed
+
+- Install Playwright browser dependencies before the tagged release verification gate
+- Stabilize cross-browser assertions for decoder diagnostics, reduced-motion focus, structured copy controls, extension reinvocation, and animated settings geometry
+
 ## [0.2.1] - 2026-07-26
 
 ### Added
@@ -68,7 +75,8 @@ Notable changes to QR Snip are documented here. The project follows [Semantic Ve
 - Screenshots and payloads remain in memory and are not uploaded or persisted
 - Generated manifests are checked for least-privilege permissions and exposed runtime surfaces
 
-[Unreleased]: https://github.com/alwinpamintuan/qr-snip/compare/v0.2.1...HEAD
+[Unreleased]: https://github.com/alwinpamintuan/qr-snip/compare/v0.2.2...HEAD
+[0.2.2]: https://github.com/alwinpamintuan/qr-snip/releases/tag/v0.2.2
 [0.2.1]: https://github.com/alwinpamintuan/qr-snip/releases/tag/v0.2.1
 [0.2.0]: https://github.com/alwinpamintuan/qr-snip/releases/tag/v0.2.0
 [0.1.0]: https://github.com/alwinpamintuan/qr-snip/releases/tag/v0.1.0

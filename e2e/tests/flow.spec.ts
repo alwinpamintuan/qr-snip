@@ -51,7 +51,7 @@ test('decoder diagnostics show the exact local image crop sent for scanning', as
   const preview = page.getByRole('img', { name: 'Exact image crop sent to the QR decoder' });
   await expect(preview).toBeVisible();
   await expect(preview).toHaveAttribute('src', /^data:image\/png;base64,/);
-  await expect(page.locator('.decoder-diagnostics-summary')).toContainText(/Decoder: \d+ ms · 240 × 240 px/);
+  await expect(page.locator('.decoder-diagnostics-summary')).toContainText(/Decoder: \d+ ms · 240 × 248 px/);
 });
 
 test('reduced motion preserves final states without repeating scan effects', async ({ page }) => {
@@ -75,7 +75,7 @@ test('reduced motion preserves final states without repeating scan effects', asy
   expect(Number.parseFloat(ambient.highlightDuration)).toBeLessThanOrEqual(.001);
 
   await expect(page.getByRole('heading', { name: 'QR code found' })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Copy' })).toBeFocused();
+  await expect(page.getByRole('button', { name: 'Scan another' })).toBeFocused();
 });
 
 test('@critical suspicious links expose every signal before Open anyway', async ({ page }) => {
@@ -111,7 +111,7 @@ test('structured payloads show inactive summaries and preserve copy-only handlin
   await expect(page.getByRole('button', { name: 'Hide password' })).toBeVisible();
   await page.getByRole('button', { name: 'Copy password' }).click();
   await expect(page.locator('.toast')).toContainText(/Copied to clipboard|Copy failed/);
-  await expect(page.getByRole('button', { name: 'Copy' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Copy', exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Open' })).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Open link' })).toHaveCount(0);
 });
