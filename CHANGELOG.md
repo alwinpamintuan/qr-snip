@@ -4,6 +4,12 @@ Notable changes to QR Snip are documented here. The project follows [Semantic Ve
 
 ## [Unreleased]
 
+## [0.2.3] - 2026-07-26
+
+### Fixed
+
+- Include the required deterministic CycloneDX serial number so GitHub can attest release SBOMs
+
 ## [0.2.2] - 2026-07-26
 
 ### Fixed
@@ -75,7 +81,8 @@ Notable changes to QR Snip are documented here. The project follows [Semantic Ve
 - Screenshots and payloads remain in memory and are not uploaded or persisted
 - Generated manifests are checked for least-privilege permissions and exposed runtime surfaces
 
-[Unreleased]: https://github.com/alwinpamintuan/qr-snip/compare/v0.2.2...HEAD
+[Unreleased]: https://github.com/alwinpamintuan/qr-snip/compare/v0.2.3...HEAD
+[0.2.3]: https://github.com/alwinpamintuan/qr-snip/releases/tag/v0.2.3
 [0.2.2]: https://github.com/alwinpamintuan/qr-snip/releases/tag/v0.2.2
 [0.2.1]: https://github.com/alwinpamintuan/qr-snip/releases/tag/v0.2.1
 [0.2.0]: https://github.com/alwinpamintuan/qr-snip/releases/tag/v0.2.0

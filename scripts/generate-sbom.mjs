@@ -1,4 +1,5 @@
 import { createRequire } from 'node:module';
+import { createHash } from 'node:crypto';
 import { mkdir, readFile, realpath, writeFile } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
 import { execFileSync } from 'node:child_process';
@@ -17,6 +18,7 @@ const timestamp = new Date(releaseEpoch() * 1000).toISOString();
 const sbom = {
   bomFormat: 'CycloneDX',
   specVersion: '1.5',
+  serialNumber: deterministicUuid(`${packageMetadata.name}@${packageMetadata.version}`),
   version: 1,
   metadata: {
     timestamp,
@@ -85,6 +87,14 @@ async function findPackageJson(start) {
 
 function componentRef(name, version) {
   return `pkg:npm/${name.replace('@', '%40')}@${version}`;
+}
+
+function deterministicUuid(seed) {
+  const bytes = createHash('sha256').update(seed).digest().subarray(0, 16);
+  bytes[6] = (bytes[6] & 0x0f) | 0x50;
+  bytes[8] = (bytes[8] & 0x3f) | 0x80;
+  const hex = bytes.toString('hex');
+  return `urn:uuid:${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
 }
 
 function releaseEpoch() {
