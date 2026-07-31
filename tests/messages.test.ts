@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { isOpenResultMessage, isProbeContentMessage, isStartCaptureMessage } from '../src/core/messages';
+import {
+  isOpenResultMessage,
+  isProbeContentMessage,
+  isProbeContentResponse,
+  isStartCaptureMessage,
+} from '../src/core/messages';
 import { DEFAULT_SETTINGS } from '../src/core/settings';
 
 describe('runtime message guards', () => {
@@ -7,6 +12,13 @@ describe('runtime message guards', () => {
     expect(isProbeContentMessage({ type: 'PROBE_CONTENT' })).toBe(true);
     expect(isProbeContentMessage({ type: 'PROBE_CONTENT', ready: true })).toBe(true);
     expect(isProbeContentMessage({ type: 'START_CAPTURE' })).toBe(false);
+  });
+
+  it('requires readiness and occupancy in content probe responses', () => {
+    expect(isProbeContentResponse({ ready: true, occupied: false })).toBe(true);
+    expect(isProbeContentResponse({ ready: true, occupied: true })).toBe(true);
+    expect(isProbeContentResponse({ ready: true })).toBe(false);
+    expect(isProbeContentResponse({ ready: true, occupied: 'yes' })).toBe(false);
   });
 
   it('requires an invocation ID and image data URL for capture messages', () => {

@@ -28,6 +28,10 @@ export class SnipperApplication {
     private readonly decoder: QrDecoder = new WorkerQrDecoder(),
   ) {}
 
+  get isOccupied(): boolean {
+    return this.view.isMounted;
+  }
+
   start(invocationId: string, screenshotUrl: string, settings: Settings = DEFAULT_SETTINGS): void {
     this.destroy(false);
     this.invocationId = invocationId;

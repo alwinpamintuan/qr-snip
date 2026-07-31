@@ -25,13 +25,23 @@ test.afterAll(async () => {
   await context.close();
 });
 
-test('browser action activates one real extension overlay across reinvocation', async () => {
+test('browser action keeps one real extension overlay across repeated activation', async () => {
   const overlay = fixturePage.locator('[id^="qr-snip-"]');
   await triggerAction();
   await expect(overlay).toHaveCount(1);
-  await overlay.evaluate((element) => { (element as HTMLElement).dataset.testGeneration = 'previous'; });
-  await triggerAction();
-  await expect(fixturePage.locator('[data-test-generation="previous"]')).toHaveCount(0);
+  await overlay.evaluate((element) => { (element as HTMLElement).dataset.testInstance = 'original'; });
+
+  for (let activation = 0; activation < 4; activation += 1) await triggerAction();
+  await fixturePage.waitForTimeout(300);
+
+  await expect(fixturePage.locator('[data-test-instance="original"]')).toHaveCount(1);
+  await expect(overlay).toHaveCount(1);
+  await fixturePage.keyboard.press('Escape');
+  await expect(overlay).toHaveCount(0);
+
+  await Promise.all([triggerAction(), triggerAction(), triggerAction(), triggerAction()]);
+  await expect(overlay).toHaveCount(1);
+  await fixturePage.waitForTimeout(300);
   await expect(overlay).toHaveCount(1);
   await fixturePage.keyboard.press('Escape');
   await expect(overlay).toHaveCount(0);

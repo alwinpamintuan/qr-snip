@@ -17,11 +17,17 @@ for (const archiveName of archiveNames) {
 }
 
 const checksumLines = (await readFile(join(releaseDirectory, 'SHA256SUMS.txt'), 'utf8')).trim().split('\n');
+const expectedChecksumNames = archiveNames.filter((name) => !name.endsWith('-source.zip'));
+const checksumNames = [];
 for (const line of checksumLines) {
   const match = /^([a-f0-9]{64})  (.+)$/u.exec(line);
   if (!match) throw new Error(`Malformed checksum line: ${line}`);
+  checksumNames.push(match[2]);
   const actual = createHash('sha256').update(await readFile(join(releaseDirectory, match[2]))).digest('hex');
   if (actual !== match[1]) throw new Error(`Checksum mismatch for ${match[2]}.`);
+}
+if (checksumNames.join('\n') !== expectedChecksumNames.join('\n')) {
+  throw new Error(`Checksums must cover only public runtime archives: ${expectedChecksumNames.join(', ')}.`);
 }
 console.log(`Verified ${checksumLines.length} release checksums.`);
 

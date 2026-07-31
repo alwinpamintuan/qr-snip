@@ -16,7 +16,12 @@ export default defineContentScript({
     const i18n = createI18n(browser.i18n);
     contentGlobal.__qrSnipApplication = new SnipperApplication(new SnipperView(i18n), i18n.t);
     browser.runtime.onMessage.addListener((message: unknown) => {
-      if (isProbeContentMessage(message)) return Promise.resolve({ ready: true });
+      if (isProbeContentMessage(message)) {
+        return Promise.resolve({
+          ready: true,
+          occupied: contentGlobal.__qrSnipApplication?.isOccupied ?? false,
+        });
+      }
       if (!isStartCaptureMessage(message)) return undefined;
       contentGlobal.__qrSnipApplication?.start(message.invocationId, message.screenshotUrl, message.settings);
       return Promise.resolve({ started: true, invocationId: message.invocationId });

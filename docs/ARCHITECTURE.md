@@ -65,17 +65,21 @@ sequenceDiagram
 
     User->>Action: Click or shortcut
     Action->>BG: action.onClicked(tab)
-    par Capture visible pixels
+    BG->>CS: PROBE_CONTENT
+    alt Listener is absent
+        BG->>API: scripting.executeScript(tabId)
+        BG->>CS: PROBE_CONTENT
+    end
+    alt Overlay is open or dismissing
+        CS-->>BG: ready, occupied
+        BG-->>Action: Keep the existing instance
+    else Tab is idle
+        CS-->>BG: ready, idle
         BG->>API: captureVisibleTab(windowId)
         API-->>BG: PNG data URL
-    and Prepare dormant listener
-        BG->>CS: PROBE_CONTENT
-        alt Listener is absent
-            BG->>API: scripting.executeScript(tabId)
-        end
+        BG->>CS: START_CAPTURE(invocationId, PNG)
+        CS-->>BG: Invocation acknowledgement
     end
-    BG->>CS: START_CAPTURE(invocationId, PNG)
-    CS-->>BG: Invocation acknowledgement
     User->>CS: Drag selection
     CS->>CS: Map CSS rectangle to image crop
     CS->>CS: Draw bounded crop and read RGBA
@@ -92,7 +96,7 @@ sequenceDiagram
     end
 ```
 
-Capture and dormant listener preparation overlap, but the content script performs no DOM mutation before `START_CAPTURE`. The screenshot therefore completes before the overlay mounts. This prevents QR Snip's own interface from appearing in the image and freezes animation, sticky elements, video frames, and page mutations for the duration of the selection workflow.
+The background prepares and probes the dormant listener before capture. If the content script reports an open or dismissing overlay, activation stops without taking another screenshot or replacing the existing host. Otherwise, the content script performs no DOM mutation before `START_CAPTURE`, so the screenshot completes before the overlay mounts. This prevents QR Snip's own interface from appearing in the image and freezes animation, sticky elements, video frames, and page mutations for the duration of the selection workflow.
 
 ## 4. Component responsibilities
 
@@ -101,7 +105,9 @@ Capture and dormant listener preparation overlap, but the content script perform
 `entrypoints/background.ts` is the privileged coordinator. It:
 
 - handles toolbar and shortcut activation;
-- creates an invocation ID and suppresses stale overlapping invocations;
+- coalesces overlapping activation attempts per tab;
+- probes content occupancy and treats repeat activation as an idempotent no-op;
+- creates an invocation ID for the accepted capture;
 - rejects known browser-owned and extension-store URLs;
 - captures the current visible tab under temporary `activeTab` access while probing or preparing the dormant content listener;
 - verifies that the tab has not navigated during activation;
@@ -116,7 +122,7 @@ It must never persist or log a URL, tab title, screenshot, decoded payload, or p
 
 `entrypoints/snipper.content.ts` uses `registration: 'runtime'`; it is not declared on every URL. The background injects it only after an explicit user action.
 
-A guarded global `SnipperApplication` instance prevents duplicate message listeners when the same bundle is injected again into a document. The lightweight `PROBE_CONTENT` message lets the background skip repeat injection; incoming `START_CAPTURE` messages pass a runtime shape guard before changing application state. Neither path mounts UI until a validated capture message arrives.
+A guarded global `SnipperApplication` instance prevents duplicate message listeners when the same bundle is injected again into a document. The lightweight `PROBE_CONTENT` message reports both readiness and whether an overlay is open or dismissing, letting the background skip repeat injection and avoid recapturing QR Snip itself. Incoming `START_CAPTURE` messages pass a runtime shape guard before changing application state. Neither path mounts UI until a validated capture message arrives.
 
 ### Application layer
 

@@ -91,7 +91,7 @@ preview-first safety, and restricted pages. The options page stores only the ver
 
 ### State B — preparing
 
-After toolbar or shortcut activation, the background starts the visible-tab capture while it probes for an existing runtime listener and injects the dormant content bundle only when needed. The overlay is never mounted until capture finishes, so QR Snip remains absent from its own screenshot. On a restricted or failed page, the toolbar receives a temporary red `!` badge and a recovery message.
+After toolbar or shortcut activation, the background probes for an existing runtime listener and injects the dormant content bundle only when needed. An open or dismissing overlay makes repeat activation an idempotent no-op. When the tab is idle, the background captures the visible tab and then mounts the overlay, so QR Snip remains absent from its own screenshot. Rapid startup activations are coalesced per tab. On a restricted or failed page, the toolbar receives a temporary red `!` badge and a recovery message.
 
 ### State C — selecting
 
@@ -131,14 +131,14 @@ Design changes must preserve decoded-value readability, destination emphasis, fo
 | ID | Requirement | Acceptance |
 | --- | --- | --- |
 | FR-01 | Explicit activation | Toolbar click and command start a scan on an ordinary HTTP(S) page; no persistent content script is declared |
-| FR-02 | Screen capture | Capture completes before the overlay mounts and contains only the visible tab; a concurrently prepared content listener performs no DOM mutation before `START_CAPTURE` |
+| FR-02 | Screen capture | An idle-state probe precedes capture; capture completes before the overlay mounts and contains only the visible tab |
 | FR-03 | Selection | Every pointer drag direction works; crop is clamped to the viewport; tiny drags are rejected |
 | FR-04 | Decode | The documented fixture corpus decodes locally at or above the release threshold with zero negative-corpus false positives |
 | FR-05 | Retry | A failed selection can be retried and another area can be scanned without dismissing or recapturing |
 | FR-06 | Result safety | No result opens automatically; script/data/file protocols never receive an Open button and are rejected again in the background |
 | FR-07 | Link review | The exact value and parsed hostname appear before Open; suspicious signals appear directly in the first preview |
 | FR-08 | Copy | The exact decoded content can be copied; fallback copy remains inside the closed Shadow Root |
-| FR-09 | Cleanup | Close, Escape, reinvocation, and cancellation remove the host and release screenshot, canvas, and worker references |
+| FR-09 | Cleanup | Close, Escape, and cancellation remove the host and release screenshot, canvas, and worker references; repeat activation preserves the one existing host |
 | FR-10 | Isolation | Host-page CSS does not restyle controls, and the page cannot directly access the closed Shadow Root |
 | FR-11 | Cross-browser | Production builds and smoke tests pass on supported Chromium browsers and Firefox 140+ |
 | FR-12 | Least privilege | Generated manifests contain only reviewed `activeTab`, `scripting`, and settings-only `storage` permissions and expose no persistent content script or external messaging surface |

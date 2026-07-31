@@ -92,7 +92,7 @@ Acceptance:
 
 - Every expected failure has a user-facing recovery path.
 - Error logs contain category and browser version but no URL, title, screenshot, or payload.
-- Two rapid activations leave one usable overlay.
+- Repeated and rapid activations leave one usable overlay without recapturing or replacing it.
 
 ### 1.4 Security hardening
 

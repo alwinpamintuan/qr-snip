@@ -4,6 +4,16 @@ Notable changes to QR Snip are documented here. The project follows [Semantic Ve
 
 ## [Unreleased]
 
+## [0.2.4] - 2026-07-31
+
+### Fixed
+
+- Keep repeated toolbar activations from recapturing and progressively darkening an open QR Snip overlay
+
+### Changed
+
+- Limit public GitHub release assets to the Chromium and Firefox packages plus checksums; retain review and attestation inputs only in the time-limited workflow artifact
+
 ## [0.2.3] - 2026-07-26
 
 ### Fixed
@@ -81,7 +91,8 @@ Notable changes to QR Snip are documented here. The project follows [Semantic Ve
 - Screenshots and payloads remain in memory and are not uploaded or persisted
 - Generated manifests are checked for least-privilege permissions and exposed runtime surfaces
 
-[Unreleased]: https://github.com/alwinpamintuan/qr-snip/compare/v0.2.3...HEAD
+[Unreleased]: https://github.com/alwinpamintuan/qr-snip/compare/v0.2.4...HEAD
+[0.2.4]: https://github.com/alwinpamintuan/qr-snip/releases/tag/v0.2.4
 [0.2.3]: https://github.com/alwinpamintuan/qr-snip/releases/tag/v0.2.3
 [0.2.2]: https://github.com/alwinpamintuan/qr-snip/releases/tag/v0.2.2
 [0.2.1]: https://github.com/alwinpamintuan/qr-snip/releases/tag/v0.2.1

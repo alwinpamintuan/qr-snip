@@ -70,7 +70,12 @@ jobs:
           if [[ "${GITHUB_REF_NAME}" == v0.* ]]; then
             release_flags+=(--prerelease)
           fi
-          gh release create "${GITHUB_REF_NAME}" .output/releases/* "${release_flags[@]}"
+          release_version="${GITHUB_REF_NAME#v}"
+          gh release create "${GITHUB_REF_NAME}" \
+            ".output/releases/qr-snip-${release_version}-chrome-mv3.zip" \
+            ".output/releases/qr-snip-${release_version}-firefox-mv3.zip" \
+            ".output/releases/SHA256SUMS.txt" \
+            "${release_flags[@]}"
 
   submit-chrome:
     name: Submit Chrome Web Store
@@ -89,9 +94,10 @@ jobs:
         with:
           node-version: ${{ env.NODE_VERSION }}
       - run: pnpm install --frozen-lockfile
-      - env:
-          GH_TOKEN: ${{ github.token }}
-        run: gh release download "${GITHUB_REF_NAME}" --dir .output/releases
+      - uses: actions/download-artifact@v8
+        with:
+          name: qr-snip-${{ github.ref_name }}
+          path: .output/releases
       - name: Submit after environment approval
         env:
           CHROME_EXTENSION_ID: ${{ secrets.CHROME_EXTENSION_ID }}
@@ -117,9 +123,10 @@ jobs:
         with:
           node-version: ${{ env.NODE_VERSION }}
       - run: pnpm install --frozen-lockfile
-      - env:
-          GH_TOKEN: ${{ github.token }}
-        run: gh release download "${GITHUB_REF_NAME}" --dir .output/releases
+      - uses: actions/download-artifact@v8
+        with:
+          name: qr-snip-${{ github.ref_name }}
+          path: .output/releases
       - name: Submit after environment approval
         env:
           EDGE_PRODUCT_ID: ${{ secrets.EDGE_PRODUCT_ID }}
@@ -144,9 +151,10 @@ jobs:
         with:
           node-version: ${{ env.NODE_VERSION }}
       - run: pnpm install --frozen-lockfile
-      - env:
-          GH_TOKEN: ${{ github.token }}
-        run: gh release download "${GITHUB_REF_NAME}" --dir .output/releases
+      - uses: actions/download-artifact@v8
+        with:
+          name: qr-snip-${{ github.ref_name }}
+          path: .output/releases
       - name: Submit after environment approval
         env:
           FIREFOX_EXTENSION_ID: ${{ secrets.FIREFOX_EXTENSION_ID }}

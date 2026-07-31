@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
-import { mkdir, readFile, readdir, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { basename, join, resolve } from 'node:path';
 import packageMetadata from '../package.json' with { type: 'json' };
 
@@ -19,29 +19,13 @@ const notesBody = changelogSection(changelog, packageMetadata.version)
 const releaseNotes = `# QR Snip ${tag}\n\n${notesBody}\n\n## Release assurances\n\n- Chromium and Firefox Manifest V3 packages are built from commit \`${commit}\`.\n- Processing remains local and preview-first.\n- Reviewed permissions: \`activeTab\`, \`scripting\`, and settings-only \`storage\`.\n- Verify downloads with \`SHA256SUMS.txt\` and the GitHub artifact attestation.\n`;
 await writeFile(join(releaseDirectory, 'RELEASE_NOTES.md'), releaseNotes);
 
-const artifactFiles = (await readdir(releaseDirectory)).filter((name) => name.endsWith('.zip') || name === 'sbom.cdx.json').sort();
-const subjects = await Promise.all(artifactFiles.map(async (name) => ({
-  name,
-  sha256: hash(await readFile(join(releaseDirectory, name))),
-})));
-const provenance = {
-  schemaVersion: 1,
-  name: packageMetadata.name,
-  version: packageMetadata.version,
-  source: packageMetadata.repository.url,
-  commit,
-  tag,
-  sourceDateEpoch: Number(git('show', '-s', '--format=%ct', 'HEAD')),
-  builder: process.env.GITHUB_WORKFLOW_REF || 'local',
-  runId: process.env.GITHUB_RUN_ID || null,
-  subjects,
-};
-await writeFile(join(releaseDirectory, 'provenance.json'), `${JSON.stringify(provenance, null, 2)}\n`);
-
-const checksumFiles = (await readdir(releaseDirectory)).filter((name) => name !== 'SHA256SUMS.txt').sort();
+const checksumFiles = [
+  `qr-snip-${packageMetadata.version}-chrome-mv3.zip`,
+  `qr-snip-${packageMetadata.version}-firefox-mv3.zip`,
+];
 const checksums = await Promise.all(checksumFiles.map(async (name) => `${hash(await readFile(join(releaseDirectory, name)))}  ${basename(name)}`));
 await writeFile(join(releaseDirectory, 'SHA256SUMS.txt'), `${checksums.join('\n')}\n`);
-console.log(`Generated release notes, provenance metadata, and ${checksums.length} checksums.`);
+console.log(`Generated release notes and ${checksums.length} public-archive checksums.`);
 
 function git(...args) {
   return execFileSync('git', args, { encoding: 'utf8' }).trim();
@@ -55,6 +39,8 @@ function changelogSection(changelog, heading) {
   const marker = `## [${heading}]`;
   const start = changelog.indexOf(marker);
   if (start < 0) return '';
-  const next = changelog.indexOf('\n## [', start + marker.length);
-  return changelog.slice(start + marker.length, next < 0 ? undefined : next).trim();
+  const contentStart = changelog.indexOf('\n', start + marker.length);
+  if (contentStart < 0) return '';
+  const next = changelog.indexOf('\n## [', contentStart);
+  return changelog.slice(contentStart + 1, next < 0 ? undefined : next).trim();
 }

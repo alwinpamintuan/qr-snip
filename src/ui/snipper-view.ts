@@ -101,6 +101,7 @@ export class SnipperView {
   private announcementTimer: number | null = null;
   private selectionSettleTimer: number | null = null;
   private returnFocus: HTMLElement | null = null;
+  private readonly dismissingHosts = new Set<HTMLDivElement>();
 
   constructor(
     private readonly i18n: I18n,
@@ -122,6 +123,11 @@ export class SnipperView {
       width: this.screenshot?.naturalWidth ?? 0,
       height: this.screenshot?.naturalHeight ?? 0,
     };
+  }
+
+  get isMounted(): boolean {
+    return Boolean(this.host?.isConnected)
+      || [...this.dismissingHosts].some((host) => host.isConnected);
   }
 
   mount(screenshotUrl: string, callbacks: SnipperViewCallbacks, theme: ThemePreference = 'system'): void {
@@ -323,10 +329,19 @@ export class SnipperView {
     if (host && animateDismissal) {
       host.style.pointerEvents = 'none';
       const dismissal = animateElement(host, 'exit');
-      if (dismissal) void dismissal.finished.then(() => host.remove(), () => undefined);
-      else host.remove();
+      if (dismissal) {
+        this.dismissingHosts.add(host);
+        const removeHost = () => {
+          host.remove();
+          this.dismissingHosts.delete(host);
+        };
+        void dismissal.finished.then(removeHost, removeHost);
+      } else {
+        host.remove();
+      }
     } else {
       host?.remove();
+      this.removeDismissingHosts();
     }
     this.host = null;
     this.root = null;
@@ -336,6 +351,11 @@ export class SnipperView {
     this.resultCard = null;
     this.toast = null;
     this.returnFocus = null;
+  }
+
+  private removeDismissingHosts(): void {
+    for (const host of this.dismissingHosts) host.remove();
+    this.dismissingHosts.clear();
   }
 
   private resultContent(): HTMLElement[] {

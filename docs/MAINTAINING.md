@@ -82,7 +82,7 @@ Under **Settings → Actions → General**:
 
 The CI workflow separates quality, decoder corpus, production build/policy, cross-browser, dependency-audit, and release-package inspection jobs. All installs use the exact Node/pnpm versions and `--frozen-lockfile`. Pull-request jobs have read-only repository access and no publishing environments or credentials.
 
-The release workflow runs only for `v*` tags. It rebuilds and verifies the tagged source, creates deterministic Chromium, Firefox, and Firefox-source ZIPs, inspects archive contents, produces release notes, CycloneDX SBOM, provenance metadata, and SHA-256 checksums, creates GitHub attestations, and opens a draft GitHub release. It never publishes the draft automatically.
+The release workflow runs only for `v*` tags. It rebuilds and verifies the tagged source, creates deterministic Chromium, Firefox, and Firefox-source ZIPs, inspects archive contents, produces release notes, a CycloneDX SBOM, and SHA-256 checksums, creates GitHub attestations, and opens a draft GitHub release. It never publishes the draft automatically.
 
 ## Main-branch ruleset
 
@@ -118,7 +118,7 @@ git tag -a v0.1.0 -m "QR Snip v0.1.0"
 git push origin v0.1.0
 ```
 
-The tag workflow creates a draft release containing the Chromium archive, Firefox archive, Firefox source archive required for review, `RELEASE_NOTES.md`, `sbom.cdx.json`, `provenance.json`, and `SHA256SUMS.txt`. It also records signed GitHub build-provenance and SBOM attestations. Review the generated notes, installation wording, file names, checksums, attestations, and known limitations. Mark `v0.x` releases as pre-releases and publish the draft manually when satisfied.
+The tag workflow creates a draft release containing only the Chromium archive, Firefox archive, and `SHA256SUMS.txt`. The Firefox source archive required for store review, release-note source, and SBOM stay in the time-limited Actions artifact used by protected submission jobs. GitHub records signed build-provenance and SBOM attestations for the packaged ZIPs. Review the generated notes, installation wording, file names, checksums, attestations, and known limitations. Mark `v0.x` releases as pre-releases and publish the draft manually when satisfied.
 
 ## Release notes checklist
 
