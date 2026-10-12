@@ -48,16 +48,16 @@
     "punycode": "^2.3.1"
   },
   "devDependencies": {
-    "@playwright/test": "^1.61.1",
+    "@playwright/test": "^1.64.0",
     "@types/pngjs": "^6.0.5",
     "@types/punycode": "^2.1.4",
     "@types/qrcode": "^1.5.6",
     "pngjs": "^7.0.0",
     "qrcode": "^1.5.4",
     "typescript": "^7.0.2",
-    "vitest": "^4.1.10",
-    "web-ext": "^10.5.0",
-    "wxt": "^0.20.11"
+    "vitest": "^5.0.3",
+    "web-ext": "^10.7.0",
+    "wxt": "^0.21.4"
   },
   "engines": {
     "node": "22.13.0",
