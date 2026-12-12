@@ -13,6 +13,8 @@ jobs:
     name: Build traceable release
     runs-on: ubuntu-latest
     timeout-minutes: 25
+    env:
+      ATTEST: ${{ github.event.repository.private == false || github.event.repository.owner.type == 'Organization' }}
     permissions:
       contents: write
       id-token: write
@@ -32,10 +34,12 @@ jobs:
       - name: Package and inspect the tested builds
         run: pnpm release:artifacts
       - name: Attest build provenance
+        if: env.ATTEST == 'true'
         uses: actions/attest-build-provenance@v4
         with:
           subject-path: .output/releases/*.zip
       - name: Attest SBOM
+        if: env.ATTEST == 'true'
         uses: actions/attest@v4
         with:
           subject-path: .output/releases/*.zip

@@ -142,7 +142,7 @@ Follow the full checklist in [SECURITY.md](SECURITY.md). At minimum, each releas
 5. Test one conventional URL, one suspicious URL, one text value, one inverted code, and one failed selection fixture.
 6. Test Copy, allow-listed Open, Open anyway, Scan again, immediate retry, diagnostic Try again, and Escape.
 7. Confirm generated manifests and archives contain no unreviewed permission, remote code, source fixture, test, debug log, or secret.
-8. Verify the Chromium, Firefox, and Firefox-source archives, SBOM, provenance and SBOM attestations, and checksums.
+8. Verify the Chromium, Firefox, and Firefox-source archives, SBOM and checksums. Verify the signed attestations when supported.
 9. Verify privacy, support, security-reporting, and store-listing material.
 10. Test the signed Firefox artifact when signing is part of the release.
 11. Record browser versions, commit SHA, artifact hashes, reviewer, failures, accepted residual risk, and date.

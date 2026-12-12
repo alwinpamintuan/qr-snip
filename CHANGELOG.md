@@ -4,7 +4,7 @@ Notable changes to QR Snip are documented here. The project follows [Semantic Ve
 
 ## [Unreleased]
 
-## [0.3.0] - 2026-12-13
+## [0.3.1] - 2026-12-13
 
 ### Changed
 
@@ -17,6 +17,7 @@ Notable changes to QR Snip are documented here. The project follows [Semantic Ve
 
 - Hide embedded link credentials and Wi-Fi passwords in previews. Copy preserves the original value.
 - Keep decoding and link checks local with the same browser permissions.
+- Include verified checksums for both browser packages and disclose whether signed attestations are available.
 
 ## [0.2.4] - 2026-07-31
 
@@ -105,8 +106,8 @@ Notable changes to QR Snip are documented here. The project follows [Semantic Ve
 - Screenshots and payloads remain in memory and are not uploaded or persisted
 - Generated manifests are checked for least-privilege permissions and exposed runtime surfaces
 
-[Unreleased]: https://github.com/alwinpamintuan/qr-snip/compare/v0.3.0...HEAD
-[0.3.0]: https://github.com/alwinpamintuan/qr-snip/releases/tag/v0.3.0
+[Unreleased]: https://github.com/alwinpamintuan/qr-snip/compare/v0.3.1...HEAD
+[0.3.1]: https://github.com/alwinpamintuan/qr-snip/releases/tag/v0.3.1
 [0.2.4]: https://github.com/alwinpamintuan/qr-snip/releases/tag/v0.2.4
 [0.2.3]: https://github.com/alwinpamintuan/qr-snip/releases/tag/v0.2.3
 [0.2.2]: https://github.com/alwinpamintuan/qr-snip/releases/tag/v0.2.2

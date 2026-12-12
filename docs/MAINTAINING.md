@@ -27,7 +27,7 @@ git push origin "refs/tags/v$version"
 
 ## Review and publish
 
-The [tag workflow](../.github/workflows/release.yml) verifies the source, attests the ZIPs and CycloneDX SBOM, then creates a draft GitHub release. Review the installation instructions, commit, version and attestations. Download its two runtime ZIPs and `SHA256SUMS.txt`, then run `sha256sum --check SHA256SUMS.txt` from that directory. Publish verified `v0.x` drafts as prereleases.
+The [tag workflow](../.github/workflows/release.yml) verifies the source and creates a draft GitHub release. Review the installation instructions, source commit and package version. GitHub does not support signed artifact attestations in a private personal repository. The workflow records that limitation in the release notes. On public or organization-owned repositories, both provenance and SBOM attestations must succeed. Download its two runtime ZIPs and `SHA256SUMS.txt`, then run `sha256sum --check SHA256SUMS.txt` from that directory. Publish verified `v0.x` drafts as prereleases.
 
 The 90-day Actions artifact also contains the Firefox review source, SBOM and release notes. Keep these out of the release downloads. If a release is faulty, document the issue and ship a new patch version. Keep published tags immutable.
 

@@ -14,13 +14,18 @@ const changelog = await readFile('CHANGELOG.md', 'utf8');
 const changes = changelogSection(changelog, version);
 if (tagged && !changes) throw new Error(`Missing changelog for ${tag}.`);
 const commit = execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim();
+const signing = process.env.ATTEST === 'true'
+  ? 'See the GitHub attestations for build provenance and the SBOM.'
+  : 'This build has no signed GitHub attestations.';
 const notes = `${changes || changelogSection(changelog, 'Unreleased') || 'Development build.'}
 
 ### Installation
 
 - Chromium and Brave users can extract the Chrome ZIP and select **Load unpacked** in developer mode.
 - Firefox 140+ users can load the unsigned Firefox ZIP temporarily through **about:debugging**.
-- Verify both downloads with **SHA256SUMS.txt** and the GitHub attestations for commit \`${commit}\`.
+- Verify both downloads with **SHA256SUMS.txt**.
+
+Built from commit \`${commit}\`. ${signing}
 
 QR Snip decodes locally and requests only activeTab, scripting and storage. Browser-owned pages and extension stores restrict capture.
 `;
