@@ -68,7 +68,7 @@ class DeterministicDecoder implements QrDecoder {
     const scenario = query.get('scenario') ?? 'happy';
     if (scenario === 'not-found') return { ok: false, reason: 'not-found', ...diagnostics };
     if (scenario === 'long-link') {
-      return { ok: true, value: 'https://tickets.example.org/train?ref=' + '1234567890'.repeat(14) + '&line=A%26B#seat', ...diagnostics };
+      return { ok: true, value: 'https://tickets.example.org/train?ref=' + '1234567890'.repeat(36) + '&line=A%26B#seat', ...diagnostics };
     }
     if (scenario === 'suspicious') {
       return { ok: true, value: 'http://user:pass@192.168.1.4:8080/path', ...diagnostics };

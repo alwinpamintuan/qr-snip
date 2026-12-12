@@ -134,6 +134,7 @@ export const SNIPPER_STYLES = `
     margin-block: -6px; gap: 4px; font-size: 13px; border-radius: 8px;
   }
   .address-row button { max-width: 43%; }
+  .address-row:has([aria-expanded=true]) .result-value { max-height: none; overflow: visible; }
   .result-card:not(.warning) .address-row:has([aria-expanded=false]) .result-value:not(:focus) {
     display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden;
   }
