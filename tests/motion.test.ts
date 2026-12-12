@@ -1,67 +1,56 @@
-import { describe, expect, it, vi } from 'vitest';
-import {
-  animateElement,
-  createSpringKeyframes,
-  MOTION_PRESETS,
-  prefersReducedMotion,
-  sampleSpring,
-} from '../src/ui/motion';
-import { MOTION_SPRINGS } from '../src/ui/theme-tokens';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { reveal, trackInput } from '../src/ui/motion';
 
-describe('spring motion', () => {
-  it('starts and finishes at exact final states with bounded overshoot', () => {
-    const frames = createSpringKeyframes(MOTION_PRESETS.entrance);
-    expect(frames[0]).toMatchObject({ offset: 0, opacity: 0 });
-    expect(frames.at(-1)).toMatchObject({ offset: 1, opacity: 1 });
-    expect(frames.at(-1)?.transform).toContain('translate3d(0px, 0px, 0)');
-    expect(frames.at(-1)?.transform).toContain('scale(1)');
+afterEach(() => vi.unstubAllGlobals());
 
-    const samples = Array.from({ length: 101 }, (_, index) =>
-      sampleSpring(index / 100, MOTION_SPRINGS.expressive));
-    expect(Math.min(...samples)).toBeGreaterThanOrEqual(0);
-    expect(Math.max(...samples)).toBeLessThanOrEqual(1 + MOTION_SPRINGS.expressive.maxOvershoot);
-    expect(samples.at(-1)).toBe(1);
+function surface(reduced = false) {
+  vi.stubGlobal('matchMedia', () => ({ matches: reduced }));
+  vi.stubGlobal('getComputedStyle', () => ({
+    getPropertyValue: (name: string) => name === '--qr-fast' ? '120ms' : 'ease-out',
+  }));
+  const dataset: DOMStringMap = {};
+  const target = Object.assign(new EventTarget(), {
+    dataset,
+    animate: vi.fn(() => ({ cancel: vi.fn(), onfinish: null })),
+    closest: () => dataset.input === 'pointer' ? {} : null,
+  });
+  const element = target as unknown as HTMLElement;
+  trackInput(element);
+  return { element, animate: target.animate };
+}
+
+describe('interaction feedback', () => {
+  it('keeps initial render and keyboard actions immediate', () => {
+    const { element, animate } = surface();
+    reveal(element);
+    element.dispatchEvent(new Event('pointerdown'));
+    element.dispatchEvent(new Event('keydown'));
+    reveal(element);
+    expect(animate).not.toHaveBeenCalled();
   });
 
-  it('cancels superseded animation on the same element', () => {
-    const first = fakeAnimation();
-    const second = fakeAnimation();
-    const animate = vi.fn()
-      .mockReturnValueOnce(first.animation)
-      .mockReturnValueOnce(second.animation);
-    const element = { animate, style: {} } as unknown as HTMLElement;
-
-    animateElement(element, 'entrance', { reducedMotion: false });
-    animateElement(element, 'reveal', { reducedMotion: false });
-
-    expect(first.cancel).toHaveBeenCalledOnce();
-    expect(second.cancel).not.toHaveBeenCalled();
+  it('skips movement for reduced motion', () => {
+    const { element, animate } = surface(true);
+    element.dispatchEvent(new Event('pointerdown'));
+    reveal(element);
+    expect(animate).not.toHaveBeenCalled();
   });
 
-  it('applies the final state immediately when motion is reduced', () => {
-    const element = { animate: vi.fn(), style: {} } as unknown as HTMLElement;
-    const result = animateElement(element, 'entrance', { reducedMotion: true });
-
-    expect(result).toBeNull();
-    expect(element.animate).not.toHaveBeenCalled();
-    expect(element.style.opacity).toBe('1');
-    expect(element.style.transform).toContain('scale(1)');
+  it('uses short pointer feedback without overriding the positioning transform', () => {
+    const { element, animate } = surface();
+    element.dispatchEvent(new Event('pointerdown'));
+    reveal(element);
+    expect(animate).toHaveBeenCalledWith(
+      [{ opacity: 0, translate: '0 -3px' }, { opacity: 1, translate: '0 0' }],
+      { duration: 120, easing: 'ease-out' },
+    );
   });
 
-  it('resolves the system reduced-motion preference', () => {
-    expect(prefersReducedMotion({
-      matchMedia: vi.fn().mockReturnValue({ matches: true }),
-    } as unknown as typeof globalThis)).toBe(true);
+  it('cancels superseded feedback on the same element', () => {
+    const { element, animate } = surface();
+    element.dispatchEvent(new Event('pointerdown'));
+    reveal(element);
+    reveal(element);
+    expect(animate.mock.results[0]!.value.cancel).toHaveBeenCalledOnce();
   });
 });
-
-function fakeAnimation(): Readonly<{ animation: Animation; cancel: ReturnType<typeof vi.fn> }> {
-  const cancel = vi.fn();
-  return {
-    cancel,
-    animation: {
-      cancel,
-      finished: new Promise<Animation>(() => undefined),
-    } as unknown as Animation,
-  };
-}

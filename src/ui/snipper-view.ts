@@ -1,86 +1,15 @@
 import type { SelectionRect } from '../core/selection';
 import type { I18n } from '../i18n/messages';
-import { createActionButton as createButtonPrimitive, createIconButton, createStatusIcon } from './components';
-import { createIcon, type IconName } from './icons';
+import { createIconButton } from './components';
+import { createIcon } from './icons';
 import { SNIPPER_STYLES } from './snipper-styles';
-import type { ThemePreference } from '../core/settings';
-import {
-  animateElement,
-  animateStagger,
-  cancelMotion,
-  installPressMotion,
-  type SpringMotion,
-} from './motion';
-
-const selectionFeedback: SpringMotion = {
-  from: { scale: .9, opacity: .72 },
-  to: { scale: 1, opacity: 1 },
-  spring: 'firm',
-  duration: 300,
-};
-const selectionSettle: SpringMotion = {
-  from: { scale: .985, opacity: 1 },
-  to: { scale: 1, opacity: 1 },
-  spring: 'settled',
-  duration: 240,
-};
-const resultEntrance: SpringMotion = {
-  from: { y: 30, scale: .84, opacity: 0 },
-  to: { y: 0, scale: 1, opacity: 1 },
-  spring: 'expressive',
-  duration: 480,
-};
-const warningResponse: SpringMotion = {
-  from: { x: -7, scale: .9, rotate: -5, opacity: .55 },
-  to: { x: 0, scale: 1, rotate: 0, opacity: 1 },
-  spring: 'firm',
-  duration: 380,
-};
+import type { Settings } from '../core/settings';
+import { renderResult, type ResultPresentation } from './result-card';
+import { trackInput, reveal } from './motion';
+import { placeResult } from './placement';
 
 let sharedStyleSheet: CSSStyleSheet | null | undefined;
 let sharedLayoutTemplate: HTMLTemplateElement | undefined;
-
-export type ResultAction = Readonly<{
-  label: string;
-  icon?: IconName;
-  filled?: boolean;
-  onSelect: () => void;
-}>;
-
-export type SecurityReviewPresentation = Readonly<{
-  scannedValue: string;
-  resolvedDestination?: string;
-  warnings: readonly string[];
-  disclaimer: string;
-}>;
-
-export type ResultPresentation = Readonly<{
-  title: string;
-  subtitle: string;
-  value: string;
-  review?: SecurityReviewPresentation;
-  hostname?: Readonly<{ ascii: string; unicode: string }>;
-  isWarning: boolean;
-  diagnostics?: Readonly<{
-    summary: string;
-    previewUrl?: string;
-    previewAlt: string;
-  }>;
-  summary?: readonly SummaryFieldPresentation[];
-  actions: readonly ResultAction[];
-}>;
-
-export type SummaryFieldPresentation = Readonly<{
-  label: string;
-  value: string;
-  sensitive?: Readonly<{
-    hiddenLabel: string;
-    revealLabel: string;
-    hideLabel: string;
-    copyLabel: string;
-    onCopy: () => void;
-  }>;
-}>;
 
 export type SnipperViewCallbacks = Readonly<{
   onClose: () => void;
@@ -94,14 +23,16 @@ export class SnipperView {
   private root: ShadowRoot | null = null;
   private screenshot: HTMLImageElement | null = null;
   private selection: HTMLElement | null = null;
-  private selectionLabel: HTMLElement | null = null;
   private resultCard: HTMLElement | null = null;
   private toast: HTMLElement | null = null;
   private toastTimer: number | null = null;
+  private restoreCopy: (() => void) | null = null;
   private announcementTimer: number | null = null;
-  private selectionSettleTimer: number | null = null;
+  private rect: SelectionRect | null = null;
+  private initialHeight = 0;
+  private resize: ResizeObserver | null = null;
+  private close: () => void = () => {};
   private returnFocus: HTMLElement | null = null;
-  private readonly dismissingHosts = new Set<HTMLDivElement>();
 
   constructor(
     private readonly i18n: I18n,
@@ -112,6 +43,10 @@ export class SnipperView {
     const surface = this.root?.querySelector<HTMLElement>('.qr-snip-app');
     if (!surface) throw new Error('Snipper view is not mounted.');
     return surface;
+  }
+
+  get controlFocused(): boolean {
+    return this.root?.activeElement instanceof HTMLButtonElement;
   }
 
   get snapshotIsReady(): boolean {
@@ -125,13 +60,10 @@ export class SnipperView {
     };
   }
 
-  get isMounted(): boolean {
-    return Boolean(this.host?.isConnected)
-      || [...this.dismissingHosts].some((host) => host.isConnected);
-  }
-
-  mount(screenshotUrl: string, callbacks: SnipperViewCallbacks, theme: ThemePreference = 'system'): void {
+  mount(screenshotUrl: string, callbacks: SnipperViewCallbacks, settings: Settings): void {
     this.unmount();
+    this.close = callbacks.onClose;
+    this.returnFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     this.host = document.createElement('div');
     this.host.id = `qr-snip-${browser.runtime.id}`;
     Object.assign(this.host.style, {
@@ -141,43 +73,43 @@ export class SnipperView {
       display: 'block',
     });
     this.root = this.host.attachShadow({ mode: this.shadowMode });
-    if (theme !== 'system') this.host.dataset.theme = theme;
+    this.host.dataset.theme = settings.theme;
+    this.host.dataset.accent = settings.accent;
     this.installStyles();
     this.root.append(this.createLayout());
     document.documentElement.append(this.host);
 
     this.screenshot = this.root.querySelector('.snapshot');
     this.selection = this.root.querySelector('.selection');
-    this.selectionLabel = this.root.querySelector('.selection-label');
     this.resultCard = this.root.querySelector('.result-card');
     this.toast = this.root.querySelector('.toast');
     if (this.selection) this.selection.style.backgroundImage = `url("${screenshotUrl}")`;
-    this.screenshot?.addEventListener('load', callbacks.onSnapshotReady, { once: true });
-    this.screenshot?.addEventListener('error', callbacks.onSnapshotError, { once: true });
+    const snapshot = this.screenshot;
+    this.screenshot?.addEventListener('load', () => {
+      if (snapshot === this.screenshot) callbacks.onSnapshotReady();
+    }, { once: true });
+    this.screenshot?.addEventListener('error', () => {
+      if (snapshot === this.screenshot) callbacks.onSnapshotError();
+    }, { once: true });
     if (this.screenshot) this.screenshot.src = screenshotUrl;
     this.root.querySelector('[data-action="close"]')?.addEventListener('click', callbacks.onClose);
     this.root.querySelector('[data-action="keyboard"]')?.addEventListener('click', callbacks.onKeyboardSelection);
-    this.resultCard?.addEventListener('keydown', this.onResultKeyDown);
-    const topBar = this.root.querySelector<HTMLElement>('.top-bar');
-    const brand = this.root.querySelector<HTMLElement>('.brand-mark');
-    if (topBar) animateElement(topBar, 'entrance', { prefix: 'translateX(-50%)' });
-    if (brand) animateElement(brand, 'reveal', { delay: 70 });
+    this.resize = new ResizeObserver(this.placeCard);
+    if (this.resultCard) this.resize.observe(this.resultCard);
+    window.addEventListener('resize', this.placeCard);
+    trackInput(this.selectionSurface);
+    this.selectionSurface.addEventListener('keydown', this.onTab);
   }
 
-  beginSelection(rect: SelectionRect): void {
-    this.showSelection(rect);
-    if (this.selection) animateElement(this.selection, selectionFeedback);
+  beginSelection(): void {
+    this.cancelAnnouncement();
+    this.selectionSurface.classList.add('dragging', 'pointer');
+    this.clearFeedback();
   }
 
   showSelection(rect: SelectionRect): void {
     if (!this.selection) return;
-    const wasVisible = this.selection.classList.contains('visible')
-      && this.selection.getAttribute('aria-hidden') !== 'true';
-    if (!wasVisible) {
-      cancelMotion(this.selection);
-      this.selection.style.removeProperty('opacity');
-      this.selection.style.removeProperty('transform');
-    }
+    this.rect = rect;
     Object.assign(this.selection.style, {
       left: `${rect.x}px`,
       top: `${rect.y}px`,
@@ -185,79 +117,56 @@ export class SnipperView {
       height: `${rect.height}px`,
       backgroundPosition: `${-rect.x}px ${-rect.y}px`,
     });
+    if (!this.selectionSurface.classList.contains('pointer')) {
+      this.selectionSurface.classList.toggle('toolbar-below', rect.y < 108 && rect.y + rect.height < innerHeight - 96);
+    }
     this.selection.classList.add('visible');
     this.selection.setAttribute('aria-hidden', 'false');
-    if (this.selectionLabel) this.selectionLabel.textContent = `${Math.round(rect.width)} × ${Math.round(rect.height)}`;
-    if (!wasVisible) animateElement(this.selection, 'entrance');
-  }
-
-  settleSelection(): void {
-    if (this.selectionSettleTimer !== null) window.clearTimeout(this.selectionSettleTimer);
-    this.selectionSettleTimer = window.setTimeout(() => {
-      this.selectionSettleTimer = null;
-      if (this.selection?.classList.contains('visible')) animateElement(this.selection, selectionSettle);
-    }, 120);
-  }
-
-  completeSelection(): void {
-    if (this.selectionSettleTimer !== null) window.clearTimeout(this.selectionSettleTimer);
-    this.selectionSettleTimer = null;
-    if (this.selection) animateElement(this.selection, selectionFeedback);
   }
 
   resetSelection(): void {
-    this.hideAnimated(this.selection);
-    this.hideAnimated(this.resultCard, 'translate(-50%, -50%)');
-    this.returnFocus?.focus();
-    this.returnFocus = null;
+    this.clearFeedback();
+    this.rect = null;
+    this.selectionSurface.classList.remove('has-result', 'has-warning', 'dragging', 'pointer', 'toolbar-below');
+    this.selection?.classList.remove('visible');
+    this.selection?.setAttribute('aria-hidden', 'true');
+    if (this.resultCard) {
+      this.resultCard.hidden = true;
+      this.resultCard.replaceChildren();
+    }
   }
 
+  private readonly placeCard = (): void => {
+    const card = this.resultCard;
+    if (!card || card.hidden) return;
+    const width = card.offsetWidth;
+    const height = card.offsetHeight;
+    const { x, y } = placeResult(this.rect, { width, height },
+      { width: innerWidth, height: innerHeight }, this.initialHeight);
+    card.style.left = Math.round(x) + 'px';
+    card.style.top = Math.round(y) + 'px';
+    if (this.rect) {
+      const originX = this.rect.x + this.rect.width / 2 - x;
+      const originY = this.rect.y + this.rect.height / 2 - y;
+      card.style.transformOrigin = Math.max(0, Math.min(width, originX)) + 'px '
+        + Math.max(0, Math.min(height, originY)) + 'px';
+    }
+  };
+
   showResult(presentation: ResultPresentation): void {
-    if (!this.resultCard) return;
-    this.hideAnimated(this.selection);
-    this.resultCard.querySelector('.result-title')!.textContent = presentation.title;
-    this.resultCard.querySelector('.result-subtitle')!.textContent = presentation.subtitle;
-    this.showResultContent(presentation);
-    const summary = this.resultCard.querySelector<HTMLElement>('.result-summary')!;
-    summary.hidden = !presentation.summary?.length;
-    summary.replaceChildren(...(presentation.summary ?? []).map((field) => this.createSummaryRow(field)));
-    const diagnostics = this.resultCard.querySelector<HTMLElement>('.decoder-diagnostics')!;
-    diagnostics.hidden = !presentation.diagnostics;
-    diagnostics.querySelector<HTMLElement>('.decoder-diagnostics-summary')!.textContent
-      = presentation.diagnostics?.summary ?? '';
-    const preview = diagnostics.querySelector<HTMLImageElement>('.decoder-preview')!;
-    preview.hidden = !presentation.diagnostics?.previewUrl;
-    preview.alt = presentation.diagnostics?.previewAlt ?? '';
-    preview.src = presentation.diagnostics?.previewUrl ?? '';
-    const hostname = this.resultCard.querySelector<HTMLElement>('.hostname-row')!;
-    if (presentation.hostname) {
-      hostname.hidden = false;
-      hostname.querySelector<HTMLElement>('.hostname-ascii')!.textContent = presentation.hostname.ascii;
-      hostname.querySelector<HTMLElement>('.hostname-unicode')!.textContent = presentation.hostname.unicode;
-      hostname.classList.toggle('same-hostname', presentation.hostname.ascii === presentation.hostname.unicode);
-    } else {
-      hostname.hidden = true;
-    }
-
-    const status = this.resultCard.querySelector('.status-icon')!;
-    const nextStatus = createStatusIcon(presentation.isWarning ? 'warning' : 'check', presentation.isWarning);
-    status.replaceWith(nextStatus);
-    this.resultCard.classList.toggle('warning', presentation.isWarning);
-
-    const actions = this.resultCard.querySelector('.result-actions')!;
-    actions.replaceChildren(...presentation.actions.map((action) => this.createActionButton(action)));
-    this.returnFocus = this.root?.activeElement instanceof HTMLElement ? this.root.activeElement : null;
-    this.resultCard.classList.add('visible');
-    this.resultCard.setAttribute('aria-hidden', 'false');
-    animateElement(this.resultCard, resultEntrance, { prefix: 'translate(-50%, -50%)' });
-    animateElement(nextStatus, presentation.isWarning ? warningResponse : 'press', { delay: 80 });
-    animateStagger(this.resultContent(), 'reveal', 52, { delay: 55 });
-    if (presentation.isWarning) {
-      const riskPanel = this.resultCard.querySelector<HTMLElement>('.risk-panel');
-      if (riskPanel && !riskPanel.closest('[hidden]')) animateElement(riskPanel, warningResponse, { delay: 150 });
-    }
-    this.resultCard.querySelector<HTMLButtonElement>('button')?.focus();
-    this.setInstruction(presentation.title, presentation.subtitle);
+    const card = this.resultCard;
+    if (!card) return;
+    const pointer = this.selectionSurface.classList.contains('pointer');
+    this.selectionSurface.classList.add('has-result');
+    this.selectionSurface.classList.toggle('has-warning', presentation.isWarning);
+    this.selection?.setAttribute('aria-hidden', 'true');
+    renderResult(card, presentation, this.i18n.t, this.close);
+    card.hidden = false;
+    this.initialHeight = card.offsetHeight;
+    this.placeCard();
+    const target = pointer || card.scrollHeight > card.clientHeight
+      ? card : card.querySelector<HTMLButtonElement>('[data-action="dismiss"]') ?? card;
+    target.focus({ preventScroll: true });
   }
 
   setInstruction(title: string, subtitle: string): void {
@@ -265,16 +174,50 @@ export class SnipperView {
     if (!instruction) return;
     instruction.querySelector('strong')!.textContent = title;
     instruction.querySelector('span')!.textContent = subtitle;
-    animateElement(instruction as HTMLElement, 'reveal');
+    instruction.classList.toggle('compact', subtitle === this.i18n.t('cancelHint'));
   }
 
-  showToast(message: string): void {
+  showCopied(passwordOnly: boolean): void {
+    const action = passwordOnly ? 'copy-password' : 'copy';
+    const button = this.resultCard?.querySelector<HTMLButtonElement>(`[data-action="${action}"]`);
+    this.showToast(this.i18n.t('copiedToast'), Boolean(button));
+    if (!button) return;
+    const original = [...button.childNodes];
+    button.style.minWidth = button.offsetWidth + 'px';
+    button.replaceChildren(createIcon('check'));
+    if (!passwordOnly) {
+      const label = document.createElement('span');
+      label.textContent = this.i18n.t('copiedLabel');
+      button.append(label);
+    }
+    button.classList.add('copied');
+    const check = button.querySelector('svg');
+    if (check) reveal(check);
+    this.restoreCopy = () => {
+      button.replaceChildren(...original);
+      button.classList.remove('copied');
+      button.style.removeProperty('min-width');
+    };
+  }
+
+  showToast(message: string, announceOnly = false): void {
     if (!this.toast) return;
+    this.clearFeedback();
     this.toast.textContent = message;
-    this.toast.classList.add('visible');
-    animateElement(this.toast, 'reveal', { prefix: 'translateX(-50%)' });
+    this.toast.classList.toggle('visible', !announceOnly);
+    if (!announceOnly) reveal(this.toast);
+    this.toastTimer = window.setTimeout(() => this.clearFeedback(), 1800);
+  }
+
+  private clearFeedback(): void {
     if (this.toastTimer !== null) window.clearTimeout(this.toastTimer);
-    this.toastTimer = window.setTimeout(() => this.hideAnimated(this.toast, 'translateX(-50%)'), 1800);
+    this.toastTimer = null;
+    this.restoreCopy?.();
+    this.restoreCopy = null;
+    if (this.toast) {
+      this.toast.textContent = '';
+      this.toast.classList.remove('visible');
+    }
   }
 
   enableKeyboardSelection(): void {
@@ -291,8 +234,13 @@ export class SnipperView {
     this.selectionSurface.focus();
   }
 
-  announceSelection(rect: SelectionRect): void {
+  private cancelAnnouncement(): void {
     if (this.announcementTimer !== null) window.clearTimeout(this.announcementTimer);
+    this.announcementTimer = null;
+  }
+
+  announceSelection(rect: SelectionRect): void {
+    this.cancelAnnouncement();
     this.announcementTimer = window.setTimeout(() => {
       const liveRegion = this.root?.querySelector<HTMLElement>('.selection-live');
       if (!liveRegion) return;
@@ -304,6 +252,8 @@ export class SnipperView {
   }
 
   setBusy(busy: boolean): void {
+    if (busy) this.cancelAnnouncement();
+    this.selectionSurface.classList.remove('dragging');
     this.selectionSurface.classList.toggle('is-busy', busy);
     this.resultCard?.setAttribute('aria-busy', String(busy));
   }
@@ -314,77 +264,35 @@ export class SnipperView {
     textarea.value = value;
     textarea.className = 'copy-fallback';
     this.root.append(textarea);
+    const focus = this.root.activeElement;
     textarea.select();
-    const copied = document.execCommand('copy');
-    textarea.remove();
-    return copied;
+    try {
+      return document.execCommand('copy');
+    } catch {
+      return false;
+    } finally {
+      textarea.remove();
+      if (focus instanceof HTMLElement) focus.focus();
+    }
   }
 
-  unmount(animateDismissal = false): void {
-    if (this.toastTimer !== null) window.clearTimeout(this.toastTimer);
-    if (this.announcementTimer !== null) window.clearTimeout(this.announcementTimer);
-    if (this.selectionSettleTimer !== null) window.clearTimeout(this.selectionSettleTimer);
-    this.resultCard?.removeEventListener('keydown', this.onResultKeyDown);
-    const host = this.host;
-    if (host && animateDismissal) {
-      host.style.pointerEvents = 'none';
-      const dismissal = animateElement(host, 'exit');
-      if (dismissal) {
-        this.dismissingHosts.add(host);
-        const removeHost = () => {
-          host.remove();
-          this.dismissingHosts.delete(host);
-        };
-        void dismissal.finished.then(removeHost, removeHost);
-      } else {
-        host.remove();
-      }
-    } else {
-      host?.remove();
-      this.removeDismissingHosts();
-    }
+  unmount(): void {
+    this.clearFeedback();
+    this.cancelAnnouncement();
+    this.resize?.disconnect();
+    this.resize = null;
+    window.removeEventListener('resize', this.placeCard);
+    this.rect = null;
+    this.close = () => {};
+    this.host?.remove();
     this.host = null;
     this.root = null;
     this.screenshot = null;
     this.selection = null;
-    this.selectionLabel = null;
     this.resultCard = null;
     this.toast = null;
+    this.returnFocus?.focus({ preventScroll: true });
     this.returnFocus = null;
-  }
-
-  private removeDismissingHosts(): void {
-    for (const host of this.dismissingHosts) host.remove();
-    this.dismissingHosts.clear();
-  }
-
-  private resultContent(): HTMLElement[] {
-    if (!this.resultCard) return [];
-    return [
-      this.resultCard.querySelector<HTMLElement>('.result-heading'),
-      this.resultCard.querySelector<HTMLElement>('.hostname-row:not([hidden])'),
-      this.resultCard.querySelector<HTMLElement>('.result-summary:not([hidden])'),
-      this.resultCard.querySelector<HTMLElement>('.result-value:not([hidden])'),
-      this.resultCard.querySelector<HTMLElement>('.decoder-diagnostics:not([hidden])'),
-      this.resultCard.querySelector<HTMLElement>('.security-review:not([hidden])'),
-      this.resultCard.querySelector<HTMLElement>('.result-actions'),
-    ].filter((element): element is HTMLElement => Boolean(element));
-  }
-
-  private hideAnimated(element: HTMLElement | null, prefix = ''): void {
-    if (!element?.classList.contains('visible')) return;
-    element.setAttribute('aria-hidden', 'true');
-    const animation = animateElement(element, 'exit', { prefix });
-    if (!animation) {
-      element.classList.remove('visible');
-      return;
-    }
-    void animation.finished.then(() => {
-      element.classList.remove('visible');
-      cancelMotion(element);
-      element.style.removeProperty('opacity');
-      element.style.removeProperty('transform');
-    }, () => undefined);
   }
 
   private installStyles(): void {
@@ -411,7 +319,6 @@ export class SnipperView {
         <img class="snapshot" alt="" draggable="false">
         <div class="scrim"></div>
         <header class="top-bar">
-          <span class="brand-mark" data-icon="qr"></span>
           <span class="instruction" aria-live="polite">
             <strong></strong><span></span>
           </span>
@@ -421,45 +328,9 @@ export class SnipperView {
         <div class="selection" role="region" aria-hidden="true">
           <span class="corner tl"></span><span class="corner tr"></span>
           <span class="corner bl"></span><span class="corner br"></span>
-          <span class="selection-label"></span>
         </div>
         <div class="selection-live visually-hidden" aria-live="polite" aria-atomic="true"></div>
-        <section class="result-card" role="dialog" aria-modal="true" aria-labelledby="qr-result-title">
-          <div class="result-heading">
-            <span class="status-icon"></span>
-            <div><h1 class="result-title" id="qr-result-title"></h1><p class="result-subtitle"></p></div>
-          </div>
-          <div class="hostname-row" hidden>
-            <span class="hostname-label"></span>
-            <strong class="hostname-unicode"></strong>
-            <code class="hostname-ascii"></code>
-          </div>
-          <dl class="result-summary" hidden></dl>
-          <div class="result-value" tabindex="0"></div>
-          <figure class="decoder-diagnostics" hidden>
-            <img class="decoder-preview" alt="" hidden>
-            <figcaption class="decoder-diagnostics-summary"></figcaption>
-          </figure>
-          <div class="security-review" tabindex="0" hidden>
-            <section class="review-section">
-              <span class="review-label"></span>
-              <code class="review-scanned-value"></code>
-            </section>
-            <section class="review-section review-resolved-section" hidden>
-              <span class="review-label"></span>
-              <code class="review-resolved-value"></code>
-            </section>
-            <section class="risk-panel">
-              <div class="risk-heading">
-                <span class="risk-symbol" data-icon="warning"></span>
-                <strong></strong>
-              </div>
-              <ul class="risk-list"></ul>
-            </section>
-            <p class="review-disclaimer"></p>
-          </div>
-          <div class="result-actions"></div>
-        </section>
+        <section class="result-card" tabindex="-1" role="dialog" aria-modal="true" aria-labelledby="qr-result-title" hidden></section>
         <div class="toast" role="status" aria-live="polite"></div>
       </main>`;
     const fragment = sharedLayoutTemplate.content.cloneNode(true) as DocumentFragment;
@@ -470,20 +341,9 @@ export class SnipperView {
     fragment.querySelector<HTMLElement>('.instruction strong')!.textContent = t('preparingTitle');
     fragment.querySelector<HTMLElement>('.instruction span')!.textContent = t('extensionName');
     fragment.querySelector<HTMLElement>('.selection')!.setAttribute('aria-label', t('selectionLabel'));
-    fragment.querySelector<HTMLElement>('.hostname-label')!.textContent = t('destinationLabel');
-    const reviewLabels = fragment.querySelectorAll<HTMLElement>('.review-label');
-    reviewLabels[0]!.textContent = t('scannedValueLabel');
-    reviewLabels[1]!.textContent = t('resolvedDestinationLabel');
-    fragment.querySelector<HTMLElement>('.risk-heading strong')!.textContent = t('riskHeading');
-    fragment.querySelector('[data-icon="qr"]')?.append(createIcon('qr'));
-    fragment.querySelector('[data-icon="warning"]')?.append(createIcon('warning'));
-    const keyboardButton = createButtonPrimitive(t('keyboardSelectionAction'), 'text', () => undefined);
-    keyboardButton.dataset.action = 'keyboard';
-    keyboardButton.classList.add('keyboard-action');
-    keyboardButton.setAttribute('aria-label', t('keyboardSelectionAction'));
+    const keyboardButton = createIconButton(t('keyboardSelectionAction'), 'keyboard', 'keyboard');
+    keyboardButton.className = 'keyboard-action';
     keyboardButton.setAttribute('aria-keyshortcuts', 'K');
-    keyboardButton.title = t('keyboardSelectionAction');
-    keyboardButton.querySelector('span')?.classList.add('keyboard-action-label');
     const shortcut = document.createElement('kbd');
     shortcut.className = 'keyboard-shortcut';
     shortcut.setAttribute('aria-hidden', 'true');
@@ -491,105 +351,26 @@ export class SnipperView {
     keyboardButton.append(shortcut);
     keyboardButton.disabled = true;
     fragment.querySelector('[data-component="keyboard"]')?.replaceWith(keyboardButton);
-    fragment.querySelector('[data-component="close"]')?.replaceWith(createIconButton(t('cancelSnipLabel'), 'close', 'close'));
+    const close = createIconButton(t('cancelSnipLabel'), 'close', 'close');
+    close.setAttribute('aria-keyshortcuts', 'Escape');
+    close.title = t('cancelHint');
+    fragment.querySelector('[data-component="close"]')?.replaceWith(close);
     return fragment;
   }
 
-  private createActionButton(action: ResultAction): HTMLButtonElement {
-    return createButtonPrimitive(action.label, action.filled ? 'filled' : 'text', action.onSelect, action.icon);
-  }
-
-  private createSummaryRow(field: SummaryFieldPresentation): HTMLElement {
-    const row = document.createElement('div');
-    const label = document.createElement('dt');
-    const value = document.createElement('dd');
-    label.textContent = field.label;
-    if (!field.sensitive) {
-      value.textContent = field.value;
-      row.append(label, value);
-      return row;
-    }
-
-    value.className = 'secret-field';
-    const secret = document.createElement('code');
-    secret.className = 'secret-value';
-    secret.textContent = '••••••••••';
-    secret.setAttribute('aria-label', field.sensitive.hiddenLabel);
-
-    const reveal = this.createSecretButton(field.sensitive.revealLabel, 'visibility', () => {
-      const revealed = reveal.getAttribute('aria-pressed') === 'true';
-      const nextRevealed = !revealed;
-      secret.textContent = nextRevealed ? field.value : '••••••••••';
-      secret.setAttribute('aria-label', nextRevealed ? field.value : field.sensitive!.hiddenLabel);
-      reveal.setAttribute('aria-pressed', String(nextRevealed));
-      reveal.setAttribute('aria-label', nextRevealed ? field.sensitive!.hideLabel : field.sensitive!.revealLabel);
-      reveal.title = nextRevealed ? field.sensitive!.hideLabel : field.sensitive!.revealLabel;
-      reveal.replaceChildren(createIcon(nextRevealed ? 'visibilityOff' : 'visibility'));
-    });
-    reveal.setAttribute('aria-pressed', 'false');
-    const copy = this.createSecretButton(field.sensitive.copyLabel, 'copy', field.sensitive.onCopy);
-    value.append(secret, reveal, copy);
-    row.append(label, value);
-    return row;
-  }
-
-  private createSecretButton(label: string, icon: IconName, onSelect: () => void): HTMLButtonElement {
-    const button = document.createElement('button');
-    button.type = 'button';
-    button.className = 'secret-action';
-    button.setAttribute('aria-label', label);
-    button.title = label;
-    button.append(createIcon(icon));
-    button.addEventListener('click', onSelect);
-    installPressMotion(button);
-    return button;
-  }
-
-  private showResultContent(presentation: ResultPresentation): void {
-    const value = this.resultCard!.querySelector<HTMLElement>('.result-value')!;
-    const review = this.resultCard!.querySelector<HTMLElement>('.security-review')!;
-
-    if (!presentation.review) {
-      value.hidden = false;
-      value.textContent = presentation.value;
-      review.hidden = true;
+  private readonly onTab = (event: KeyboardEvent): void => {
+    if (event.key !== 'Tab' || !this.resultCard) return;
+    const surface = this.resultCard.hidden ? this.selectionSurface : this.resultCard;
+    const controls = [...surface.querySelectorAll<HTMLElement>('button:not(:disabled), summary, [tabindex="0"]')]
+      .filter((item) => item.getClientRects().length > 0);
+    if (controls.length === 0) {
+      event.preventDefault();
       return;
     }
-
-    value.hidden = true;
-    review.hidden = false;
-    review.querySelector<HTMLElement>('.review-scanned-value')!.textContent = presentation.review.scannedValue;
-    review.querySelector<HTMLElement>('.review-disclaimer')!.textContent = presentation.review.disclaimer;
-
-    const resolvedSection = review.querySelector<HTMLElement>('.review-resolved-section')!;
-    if (presentation.review.resolvedDestination) {
-      resolvedSection.hidden = false;
-      resolvedSection.querySelector<HTMLElement>('.review-resolved-value')!.textContent = presentation.review.resolvedDestination;
-    } else {
-      resolvedSection.hidden = true;
-    }
-
-    const riskList = review.querySelector<HTMLUListElement>('.risk-list')!;
-    riskList.replaceChildren(...presentation.review.warnings.map((warning) => {
-      const item = document.createElement('li');
-      const marker = document.createElement('span');
-      marker.className = 'risk-marker';
-      marker.setAttribute('aria-hidden', 'true');
-      const message = document.createElement('span');
-      message.textContent = warning;
-      item.append(marker, message);
-      return item;
-    }));
-  }
-
-  private readonly onResultKeyDown = (event: KeyboardEvent): void => {
-    if (event.key !== 'Tab' || !this.resultCard?.classList.contains('visible')) return;
-    const controls = [...this.resultCard.querySelectorAll<HTMLButtonElement>('button:not(:disabled)')];
-    if (controls.length === 0) return;
     const first = controls[0]!;
     const last = controls[controls.length - 1]!;
     const active = this.root?.activeElement;
-    if (event.shiftKey && active === first) {
+    if (event.shiftKey && (active === first || active === surface)) {
       event.preventDefault();
       last.focus();
     } else if (!event.shiftKey && active === last) {

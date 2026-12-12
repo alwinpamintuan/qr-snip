@@ -37,7 +37,7 @@ const browserMock = {
     sendMessage: async (message: unknown) => {
       messages.push(message);
       state.textContent = JSON.stringify(messages);
-      return undefined;
+      return query.get('open') !== 'fail';
     },
   },
 };
@@ -50,7 +50,12 @@ class DeterministicDecoder implements QrDecoder {
     signal: AbortSignal,
     options?: DecodeOptions,
   ): Promise<DecodeOutcome> {
-    await new Promise((resolve) => window.setTimeout(resolve, query.get('scenario') === 'slow' ? 350 : 30));
+    if (query.get('scenario') === 'pending') {
+      await new Promise<void>((resolve) => {
+        window.addEventListener('finish-decode', () => resolve(), { once: true, signal });
+        signal.addEventListener('abort', () => resolve(), { once: true });
+      });
+    }
     if (signal.aborted) return { ok: false, reason: 'cancelled' };
     const diagnostics = options?.captureDiagnostics ? {
       diagnostics: {
@@ -62,6 +67,9 @@ class DeterministicDecoder implements QrDecoder {
     } : {};
     const scenario = query.get('scenario') ?? 'happy';
     if (scenario === 'not-found') return { ok: false, reason: 'not-found', ...diagnostics };
+    if (scenario === 'long-link') {
+      return { ok: true, value: 'https://tickets.example.org/train?ref=' + '1234567890'.repeat(14) + '&line=A%26B#seat', ...diagnostics };
+    }
     if (scenario === 'suspicious') {
       return { ok: true, value: 'http://user:pass@192.168.1.4:8080/path', ...diagnostics };
     }
@@ -92,8 +100,11 @@ function createScreenshot(): string {
 
 const i18n = createI18n(catalog);
 const application = new SnipperApplication(new SnipperView(i18n, 'open'), i18n.t, new DeterministicDecoder());
-application.start(crypto.randomUUID(), createScreenshot(), {
+application.start(createScreenshot(), {
   ...DEFAULT_SETTINGS,
+  showDetails: query.has('expanded'),
+  confirmOpen: query.has('confirm'),
+  afterCopy: query.has('rescan') ? 'scan' : 'stay',
   decoderDiagnostics: query.get('diagnostics') === '1',
 });
 state.textContent = 'Harness ready';

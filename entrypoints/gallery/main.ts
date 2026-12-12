@@ -1,76 +1,58 @@
-import {
-  createActionButton,
-  createIconButton,
-  createPill,
-  createResultSurface,
-  createStatusIcon,
-  createToast,
-} from '../../src/ui/components';
+import { createI18n } from '../../src/i18n/messages';
+import { ResultPresenter } from '../../src/application/result-presenter';
+import { renderResult } from '../../src/ui/result-card';
+import { SNIPPER_STYLES } from '../../src/ui/snipper-styles';
 import { GALLERY_STYLES } from '../../src/ui/gallery-styles';
-import { createI18n, type I18n } from '../../src/i18n/messages';
+import { themeStyles } from '../../src/ui/theme-tokens';
 
-class QrSnipGallery extends HTMLElement {
-  private readonly i18n: I18n = createI18n(browser.i18n);
+const { t, direction } = createI18n(browser.i18n);
+const query = new URLSearchParams(location.search);
+const page = document.documentElement;
+page.lang = browser.i18n.getUILanguage();
+page.dir = query.get('dir') === 'rtl' ? 'rtl' : direction;
+page.dataset.theme = query.get('theme') === 'dark' ? 'dark' : 'light';
+page.dataset.viewport = query.get('viewport') ?? '';
+document.title = t('galleryTitle');
+const sheet = document.createElement('style');
+sheet.textContent = themeStyles(':root') + GALLERY_STYLES;
+document.head.append(sheet);
+document.querySelector('h1')!.textContent = t('galleryHero');
+document.querySelector('p')!.textContent = t('galleryDescription');
 
-  connectedCallback(): void {
-    const root = this.attachShadow({ mode: 'open' });
-    const query = new URLSearchParams(location.search);
-    this.dataset.theme = query.get('theme') ?? 'light';
-    this.dataset.contrast = query.get('contrast') ?? 'normal';
-    this.dataset.viewport = query.get('viewport') ?? 'wide';
-    this.dataset.scale = query.get('scale') ?? '1';
-    this.dir = query.get('dir') === 'rtl' ? 'rtl' : 'ltr';
-    document.documentElement.lang = browser.i18n.getUILanguage();
-    document.title = this.i18n.t('galleryTitle');
+const noop = () => {};
+const actions = { scan: noop, copy: noop, open: noop, close: noop };
+const normal = 'https://example.com/qr-snip';
+const warning = 'http://192.168.1.4:8080/path';
 
+// Separate roots scope production CSS, disclosure IDs and ARIA relationships.
+for (const url of [normal, warning]) {
+  for (const expanded of [false, true]) {
+    const host = document.createElement('section');
+    host.dataset.theme = page.dataset.theme;
+    host.dataset.contrast = query.get('contrast') ?? '';
+    host.dataset.scale = query.get('scale') ?? '';
+    host.inert = true;
+    const root = host.attachShadow({ mode: 'open' });
     const style = document.createElement('style');
-    style.textContent = GALLERY_STYLES;
-    root.append(style, this.createGallery());
-  }
-
-  private createGallery(): HTMLElement {
-    const main = document.createElement('main');
-    main.innerHTML = `
-      <header><span class="eyebrow"></span><h1></h1><p></p></header>
-      <div class="gallery-grid">
-        <section class="sample" data-sample="buttons"><h2></h2><div class="sample-row"></div></section>
-        <section class="sample" data-sample="status"><h2></h2><div class="sample-row"></div></section>
-        <section class="sample wide" data-sample="surface"><h2></h2></section>
-      </div>`;
-    const t = this.i18n.t;
-    main.querySelector<HTMLElement>('.eyebrow')!.textContent = t('galleryEyebrow');
-    main.querySelector<HTMLElement>('h1')!.textContent = t('galleryHero');
-    main.querySelector<HTMLElement>('header p')!.textContent = t('galleryDescription');
-    main.querySelector<HTMLElement>('[data-sample="buttons"] h2')!.textContent = t('galleryActions');
-    main.querySelector<HTMLElement>('[data-sample="status"] h2')!.textContent = t('galleryStatus');
-    main.querySelector<HTMLElement>('[data-sample="surface"] h2')!.textContent = t('galleryResultSurface');
-
-    const buttonRow = main.querySelector<HTMLElement>('[data-sample="buttons"] .sample-row')!;
-    buttonRow.append(
-      createActionButton(t('scanAnotherAction'), 'text', () => undefined, 'refresh'),
-      createActionButton(t('copyAction'), 'tonal', () => undefined, 'copy'),
-      createActionButton(t('openLinkAction'), 'filled', () => undefined, 'open'),
-      createIconButton(t('cancelAction'), 'close', 'close'),
-    );
-
-    const statusRow = main.querySelector<HTMLElement>('[data-sample="status"] .sample-row')!;
-    const pill = createPill('demo-pill');
-    pill.textContent = t('galleryReady');
-    const toast = createToast();
-    toast.textContent = t('copiedToast');
-    statusRow.append(createStatusIcon('check'), createStatusIcon('warning', true), pill, toast);
-
-    const result = createResultSurface();
-    result.removeAttribute('aria-modal');
-    result.setAttribute('aria-label', t('galleryExampleResult'));
-    const heading = document.createElement('h3');
-    heading.textContent = t('resultFoundTitle');
-    const description = document.createElement('p');
-    description.textContent = t('galleryPreview');
-    result.append(heading, description, createActionButton(t('openLinkAction'), 'filled', () => undefined, 'open'));
-    main.querySelector('[data-sample="surface"]')!.append(result);
-    return main;
+    style.textContent = SNIPPER_STYLES + `
+      .qr-snip-app { position: relative; overflow: visible; }
+      .result-card { position: relative; width: 100%; max-height: none; }
+      :host([data-contrast="more"]) .result-card { border: 2px solid; background: var(--qr-surface); }
+      :host([data-scale="2"]) :is(.qr-snip-app, button, h1, .result-value, .security-review, .disclaimer, dt) {
+        font-size: 28px;
+      }
+    `;
+    const presenter = new ResultPresenter(t, { showDetails: expanded, confirmOpen: false }, actions);
+    const result = presenter.present({ kind: 'url', value: url, openUrl: url });
+    const frame = document.createElement('div');
+    frame.className = 'qr-snip-app has-result';
+    frame.classList.toggle('has-warning', result.isWarning);
+    frame.dir = page.dir;
+    const card = document.createElement('section');
+    card.className = 'result-card';
+    renderResult(card, result, t, noop);
+    frame.append(card);
+    root.append(style, frame);
+    document.querySelector('main')!.append(host);
   }
 }
-
-customElements.define('qr-snip-gallery', QrSnipGallery);

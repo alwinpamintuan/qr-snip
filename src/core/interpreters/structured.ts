@@ -38,11 +38,12 @@ export const geoInterpreter: ResultInterpreter = {
 };
 
 export function maskWifiPassword(payload: string): string {
-  return payload.replace(
-    /(WIFI:|;)(P:)((?:\\.|[^;])*)/iu,
-    (_match, prefix: string, key: string, password: string) =>
-      `${prefix}${key}${password ? '••••••••••' : ''}`,
-  );
+  // Use the parser's escape handling, including duplicate and escaped keys.
+  const fields = parseEscapedFields(payload.slice(5, -2));
+  const escape = (value: string) => value.replace(/[\\;:"]/g, '\\$&');
+  return 'WIFI:' + [...fields].map(([key, value]) =>
+    escape(key) + ':' + (key === 'P' && value ? '••••••••••' : escape(value)),
+  ).join(';') + ';;';
 }
 
 function parseWifi(payload: string): Readonly<{

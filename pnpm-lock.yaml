@@ -11,6 +11,9 @@ importers:
       jsqr:
         specifier: ^1.4.0
         version: 1.4.0
+      lucide-static:
+        specifier: 0.468.0
+        version: 0.468.0
       punycode:
         specifier: ^2.3.1
         version: 2.3.1
@@ -30,6 +33,9 @@ importers:
       pngjs:
         specifier: ^7.0.0
         version: 7.0.0
+      publish-browser-extension:
+        specifier: 4.0.5
+        version: 4.0.5
       qrcode:
         specifier: ^1.5.4
         version: 1.5.4
@@ -1889,6 +1895,9 @@ packages:
   log-update@6.1.0:
     resolution: {integrity: sha512-9ie8ItPR6tjY5uYJh8K/Zrv/RMZ5VOlOWvtZdEHYSTFKZfIBPQa9tOAEeAWhd+AnIneLJ22w5fjOYtoutpWq5w==}
     engines: {node: '>=18'}
+
+  lucide-static@0.468.0:
+    resolution: {integrity: sha512-JvpWui2umxRyEVMoETfMzb+qKqibV/sdoqJbKmW1JLdkuhXluJKoO6NqCbvCK/vAbUuH5bTEFD4T6uECsrNcnA==}
 
   magic-string@0.30.21:
     resolution: {integrity: sha512-vd2F4YUyEXKGcLHoq+TEyCjxueSeHnFxyyjNp80yg0XV4vUhnDer/lvvlqM/arB5bXQN5K2/3oinyCRyx8T2CQ==}
@@ -4357,6 +4366,8 @@ snapshots:
       slice-ansi: 7.1.2
       strip-ansi: 7.2.0
       wrap-ansi: 9.0.2
+
+  lucide-static@0.468.0: {}
 
   magic-string@0.30.21:
     dependencies:

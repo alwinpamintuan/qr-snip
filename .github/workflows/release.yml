@@ -8,10 +8,6 @@ on:
 permissions:
   contents: read
 
-env:
-  NODE_VERSION: 22.13.0
-  PNPM_VERSION: 11.9.0
-
 jobs:
   release:
     name: Build traceable release
@@ -23,29 +19,18 @@ jobs:
       attestations: write
       artifact-metadata: write
     steps:
-      - name: Check out tagged source
-        uses: actions/checkout@v7
+      - uses: actions/checkout@v7
         with:
-          fetch-depth: 0
-      - uses: pnpm/action-setup@v6
-        with:
-          version: ${{ env.PNPM_VERSION }}
-      - uses: actions/setup-node@v7
-        with:
-          node-version: ${{ env.NODE_VERSION }}
-          cache: pnpm
-          cache-dependency-path: pnpm-lock.yaml
-      - run: pnpm install --frozen-lockfile
+          persist-credentials: false
+      - uses: ./.github/actions/setup
       - name: Install browser test dependencies
         run: pnpm exec playwright install --with-deps chromium firefox
       - name: Verify tagged source
         run: pnpm check:full
       - name: Audit production dependencies
         run: pnpm audit:prod
-      - name: Build deterministic release artifacts
-        run: pnpm release:package
-      - name: Inspect archives and checksums
-        run: pnpm release:inspect
+      - name: Package and inspect the tested builds
+        run: pnpm release:artifacts
       - name: Attest build provenance
         uses: actions/attest-build-provenance@v4
         with:
@@ -60,6 +45,7 @@ jobs:
         with:
           name: qr-snip-${{ github.ref_name }}
           path: .output/releases/
+          if-no-files-found: error
           retention-days: 90
       - name: Create draft GitHub release
         env:
@@ -70,92 +56,47 @@ jobs:
           if [[ "${GITHUB_REF_NAME}" == v0.* ]]; then
             release_flags+=(--prerelease)
           fi
-          release_version="${GITHUB_REF_NAME#v}"
-          gh release create "${GITHUB_REF_NAME}" \
-            ".output/releases/qr-snip-${release_version}-chrome-mv3.zip" \
-            ".output/releases/qr-snip-${release_version}-firefox-mv3.zip" \
-            ".output/releases/SHA256SUMS.txt" \
-            "${release_flags[@]}"
+          gh release create "$GITHUB_REF_NAME" .output/releases/*-mv3.zip \
+            .output/releases/SHA256SUMS.txt "${release_flags[@]}"
 
-  submit-chrome:
-    name: Submit Chrome Web Store
+  submit:
+    name: Submit to ${{ matrix.store }}
     if: vars.ENABLE_STORE_SUBMISSIONS == 'true'
     needs: release
     runs-on: ubuntu-latest
-    environment: chrome-web-store
-    permissions:
-      contents: read
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        store: [chrome-web-store, edge-add-ons, firefox-amo]
+    environment: ${{ matrix.store }}
     steps:
       - uses: actions/checkout@v7
-      - uses: pnpm/action-setup@v6
         with:
-          version: ${{ env.PNPM_VERSION }}
-      - uses: actions/setup-node@v7
-        with:
-          node-version: ${{ env.NODE_VERSION }}
-      - run: pnpm install --frozen-lockfile
+          persist-credentials: false
+      - uses: ./.github/actions/setup
       - uses: actions/download-artifact@v8
         with:
           name: qr-snip-${{ github.ref_name }}
           path: .output/releases
-      - name: Submit after environment approval
+      - run: pnpm release:inspect
+      - name: Submit Chrome Web Store
+        if: matrix.store == 'chrome-web-store'
         env:
           CHROME_EXTENSION_ID: ${{ secrets.CHROME_EXTENSION_ID }}
           CHROME_CLIENT_ID: ${{ secrets.CHROME_CLIENT_ID }}
           CHROME_CLIENT_SECRET: ${{ secrets.CHROME_CLIENT_SECRET }}
           CHROME_REFRESH_TOKEN: ${{ secrets.CHROME_REFRESH_TOKEN }}
         run: pnpm exec publish-extension --chrome-zip ".output/releases/qr-snip-${GITHUB_REF_NAME#v}-chrome-mv3.zip"
-
-  submit-edge:
-    name: Submit Edge Add-ons
-    if: vars.ENABLE_STORE_SUBMISSIONS == 'true'
-    needs: release
-    runs-on: ubuntu-latest
-    environment: edge-add-ons
-    permissions:
-      contents: read
-    steps:
-      - uses: actions/checkout@v7
-      - uses: pnpm/action-setup@v6
-        with:
-          version: ${{ env.PNPM_VERSION }}
-      - uses: actions/setup-node@v7
-        with:
-          node-version: ${{ env.NODE_VERSION }}
-      - run: pnpm install --frozen-lockfile
-      - uses: actions/download-artifact@v8
-        with:
-          name: qr-snip-${{ github.ref_name }}
-          path: .output/releases
-      - name: Submit after environment approval
+      - name: Submit Edge Add-ons
+        if: matrix.store == 'edge-add-ons'
         env:
           EDGE_PRODUCT_ID: ${{ secrets.EDGE_PRODUCT_ID }}
           EDGE_CLIENT_ID: ${{ secrets.EDGE_CLIENT_ID }}
           EDGE_API_KEY: ${{ secrets.EDGE_API_KEY }}
         run: pnpm exec publish-extension --edge-zip ".output/releases/qr-snip-${GITHUB_REF_NAME#v}-chrome-mv3.zip"
-
-  submit-firefox:
-    name: Submit Firefox AMO
-    if: vars.ENABLE_STORE_SUBMISSIONS == 'true'
-    needs: release
-    runs-on: ubuntu-latest
-    environment: firefox-amo
-    permissions:
-      contents: read
-    steps:
-      - uses: actions/checkout@v7
-      - uses: pnpm/action-setup@v6
-        with:
-          version: ${{ env.PNPM_VERSION }}
-      - uses: actions/setup-node@v7
-        with:
-          node-version: ${{ env.NODE_VERSION }}
-      - run: pnpm install --frozen-lockfile
-      - uses: actions/download-artifact@v8
-        with:
-          name: qr-snip-${{ github.ref_name }}
-          path: .output/releases
-      - name: Submit after environment approval
+      - name: Submit Firefox AMO
+        if: matrix.store == 'firefox-amo'
         env:
           FIREFOX_EXTENSION_ID: ${{ secrets.FIREFOX_EXTENSION_ID }}
           FIREFOX_JWT_ISSUER: ${{ secrets.FIREFOX_JWT_ISSUER }}

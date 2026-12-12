@@ -4,6 +4,20 @@ Notable changes to QR Snip are documented here. The project follows [Semantic Ve
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-13
+
+### Changed
+
+- Review the destination beside the selected code. Expand details and warnings as needed.
+- Choose a theme and accent, preview settings, and configure confirmation before opening and what happens after copying.
+- Retry missed scans on the same frame. Repeating the shortcut keeps the current selection or result intact.
+- Use keyboard selection, high contrast and reduced motion throughout the scanner.
+
+### Security
+
+- Hide embedded link credentials and Wi-Fi passwords in previews. Copy preserves the original value.
+- Keep decoding and link checks local with the same browser permissions.
+
 ## [0.2.4] - 2026-07-31
 
 ### Fixed
@@ -91,7 +105,8 @@ Notable changes to QR Snip are documented here. The project follows [Semantic Ve
 - Screenshots and payloads remain in memory and are not uploaded or persisted
 - Generated manifests are checked for least-privilege permissions and exposed runtime surfaces
 
-[Unreleased]: https://github.com/alwinpamintuan/qr-snip/compare/v0.2.4...HEAD
+[Unreleased]: https://github.com/alwinpamintuan/qr-snip/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/alwinpamintuan/qr-snip/releases/tag/v0.3.0
 [0.2.4]: https://github.com/alwinpamintuan/qr-snip/releases/tag/v0.2.4
 [0.2.3]: https://github.com/alwinpamintuan/qr-snip/releases/tag/v0.2.3
 [0.2.2]: https://github.com/alwinpamintuan/qr-snip/releases/tag/v0.2.2

@@ -1,186 +1,143 @@
-import { createI18n } from '../../src/i18n/messages';
-import { DEFAULT_SETTINGS, type Settings, type ThemePreference } from '../../src/core/settings';
-import { loadSettings, resetSettings, saveSettings } from '../../src/application/settings-store';
-import { animateElement, animateStagger, installPressMotion, type SpringMotion } from '../../src/ui/motion';
+import { createI18n, type MessageKey } from '../../src/i18n/messages';
+import { ACCENTS, DEFAULT_SETTINGS, THEMES, migrateSettings, type Settings } from '../../src/core/settings';
+import { loadSettings, saveSettings } from '../../src/application/settings-store';
+import { createIcon } from '../../src/ui/icons';
+import { themeStyles } from '../../src/ui/theme-tokens';
+import { reveal, trackInput } from '../../src/ui/motion';
+import { createPreview } from './preview';
 import './style.css';
 
-const i18n = createI18n(browser.i18n);
-const t = i18n.t;
-const app = document.querySelector<HTMLElement>('#app')!;
-const isOnboarding = new URLSearchParams(location.search).get('onboarding') === '1';
-const themeContinuity: SpringMotion = {
-  from: { y: 3, scale: .997, opacity: .8 },
-  to: { y: 0, scale: 1, opacity: 1 },
-  spring: 'settled',
-  duration: 260,
-};
-
-document.title = t('optionsTitle');
-document.documentElement.dir = i18n.direction;
-
-const heading = document.createElement('header');
-heading.className = 'page-heading';
-const title = document.createElement('h1');
-title.textContent = t('optionsTitle');
-const status = document.createElement('span');
-status.className = 'status';
-status.setAttribute('role', 'status');
-status.setAttribute('aria-live', 'polite');
-heading.append(title, status);
-
-const main = document.createElement('main');
-if (isOnboarding) main.append(createEducation());
-const settings = document.createElement('section');
-settings.className = 'settings';
-settings.setAttribute('aria-label', t('optionsTitle'));
-
-const theme = document.createElement('select');
-theme.name = 'theme';
-for (const [value, key] of [
-  ['system', 'themeSystemOption'], ['light', 'themeLightOption'], ['dark', 'themeDarkOption'],
-] as const) {
-  const option = document.createElement('option');
-  option.value = value;
-  option.textContent = t(key);
-  theme.append(option);
-}
-const themeField = createSettingField(t('themeSettingLabel'), t('themeSettingDescription'));
-themeField.classList.add('select-field');
-themeField.append(theme);
-
-const closeAfterCopy = createToggle(
-  'closeAfterCopy', t('closeAfterCopyLabel'), t('closeAfterCopyDescription'),
-);
-const decoderDiagnostics = createToggle(
-  'decoderDiagnostics', t('decoderDiagnosticsLabel'), t('decoderDiagnosticsDescription'),
-);
-const privacyNote = document.createElement('div');
-privacyNote.className = 'privacy-note';
-const privacyTitle = document.createElement('strong');
-privacyTitle.textContent = t('settingsPrivacyTitle');
-const privacyDescription = document.createElement('span');
-privacyDescription.textContent = t('settingsPrivacyDescription');
-privacyNote.append(privacyTitle, privacyDescription);
-const resetButton = document.createElement('button');
-resetButton.className = 'reset-button';
-resetButton.type = 'button';
-resetButton.textContent = t('resetSettingsAction');
-settings.append(themeField, closeAfterCopy.field, decoderDiagnostics.field, privacyNote, resetButton);
-main.append(settings);
-app.replaceChildren(heading, main);
-installPressMotion(resetButton);
-requestAnimationFrame(() => {
-  animateElement(heading, 'entrance');
-  const cards = main.querySelectorAll<HTMLElement>('.education article');
-  animateStagger(cards, 'reveal', 54, { delay: 45 });
-  animateStagger(settings.querySelectorAll<HTMLElement>('.field, .privacy-note, .reset-button'), 'reveal', 38, {
-    delay: cards.length ? 170 : 55,
-  });
+const { t, direction } = createI18n(browser.i18n);
+const page = document.documentElement;
+page.lang = browser.i18n.getUILanguage();
+page.dir = direction;
+document.title = t('optionsTitle') + ' · ' + t('extensionName');
+const styles = document.createElement('style');
+styles.textContent = themeStyles(':root');
+document.head.append(styles);
+trackInput(page);
+document.querySelectorAll<HTMLElement>('[data-text]').forEach((node) => {
+  node.textContent = t(node.dataset.text as MessageKey);
 });
-
-let statusTimer: number | undefined;
-void loadSettings(browser.storage.local).then(renderSettings);
-theme.addEventListener('change', () => void persist());
-closeAfterCopy.input.addEventListener('change', () => void persist());
-decoderDiagnostics.input.addEventListener('change', () => void persist());
-resetButton.addEventListener('click', () => {
-  void resetSettings(browser.storage.local).then((value) => {
-    renderSettings(value);
-    showStatus(t('settingsResetStatus'));
-  });
+document.querySelector('#privacy')!.prepend(createIcon('shield'));
+document.querySelector('#logo')!.append(createIcon('refresh'));
+document.querySelector('summary')!.append(createIcon('down'));
+const form = document.querySelector('form')!;
+const heading = document.querySelector<HTMLElement>('.heading')!;
+const intro = document.querySelector<HTMLElement>('#intro')!;
+const advanced = document.querySelector('details')!;
+advanced.addEventListener('toggle', () => {
+  if (advanced.open) reveal(advanced.querySelector<HTMLElement>('.advanced-body')!);
 });
+const status = document.querySelector<HTMLElement>('[role=status]')!;
+const preview = createPreview(document.querySelector('#sample')!, t);
+const themeKeys = { system: 'themeSystemOption', light: 'themeLightOption', dark: 'themeDarkOption' } as const;
+for (const theme of THEMES) createRadio('theme', theme, t(themeKeys[theme]));
+for (const accent of ACCENTS) createRadio('accent', accent, t(accent));
 
-async function persist(): Promise<void> {
-  const value: Settings = {
-    version: DEFAULT_SETTINGS.version,
-    theme: theme.value as ThemePreference,
-    closeAfterCopy: closeAfterCopy.input.checked,
-    decoderDiagnostics: decoderDiagnostics.input.checked,
-  };
-  applyTheme(value.theme);
-  await saveSettings(browser.storage.local, value);
-  showStatus(t('settingsSavedStatus'));
-}
-
-function renderSettings(value: Settings): void {
-  theme.value = value.theme;
-  closeAfterCopy.input.checked = value.closeAfterCopy;
-  decoderDiagnostics.input.checked = value.decoderDiagnostics;
-  applyTheme(value.theme);
-}
-
-function showStatus(message: string): void {
-  status.textContent = message;
-  animateElement(status, 'reveal');
-  window.clearTimeout(statusTimer);
-  statusTimer = window.setTimeout(() => { status.textContent = ''; }, 2200);
-}
-
-function applyTheme(value: ThemePreference): void {
-  const changed = document.documentElement.dataset.theme !== undefined
-    && document.documentElement.dataset.theme !== value;
-  document.documentElement.dataset.theme = value;
-  if (changed) animateElement(app, themeContinuity);
-}
-
-function createEducation(): HTMLElement {
-  const section = document.createElement('section');
-  section.className = 'onboarding';
-  section.setAttribute('aria-labelledby', 'onboarding-title');
-  const heading = document.createElement('h2');
-  heading.id = 'onboarding-title';
-  heading.textContent = t('onboardingTitle');
-  const intro = document.createElement('p');
-  intro.textContent = t('onboardingIntro');
-  const cards = document.createElement('div');
-  cards.className = 'education';
-  cards.setAttribute('aria-label', t('onboardingEducationLabel'));
-  const content = [
-    ['①', t('onboardingActivateTitle'), t('onboardingActivateDescription')],
-    ['②', t('onboardingPrivacyTitle'), t('onboardingPrivacyDescription')],
-    ['③', t('onboardingPreviewTitle'), t('onboardingPreviewDescription')],
-    ['④', t('onboardingRestrictedTitle'), t('onboardingRestrictedDescription')],
-  ];
-  cards.append(...content.map(([number, cardTitle, description]) => {
-    const article = document.createElement('article');
-    const marker = document.createElement('span');
-    marker.setAttribute('aria-hidden', 'true');
-    marker.textContent = number!;
-    const title = document.createElement('h3');
-    title.textContent = cardTitle!;
-    const copy = document.createElement('p');
-    copy.textContent = description!;
-    article.append(marker, title, copy);
-    return article;
-  }));
-  section.append(heading, intro, cards);
-  return section;
-}
-
-function createSettingField(label: string, description: string): HTMLLabelElement {
-  const field = document.createElement('label');
-  field.className = 'field';
-  const copy = document.createElement('span');
-  const title = document.createElement('strong');
-  title.textContent = label;
-  const detail = document.createElement('small');
-  detail.textContent = description;
-  copy.append(title, detail);
-  field.append(copy);
-  return field;
-}
-
-function createToggle(name: string, label: string, description: string): Readonly<{
-  field: HTMLLabelElement;
-  input: HTMLInputElement;
-}> {
-  const field = createSettingField(label, description);
-  field.classList.add('toggle-field');
+function createRadio(name: 'theme' | 'accent', value: string, text: string) {
+  const label = document.createElement('label');
   const input = document.createElement('input');
-  input.type = 'checkbox';
+  input.type = 'radio';
   input.name = name;
-  const indicator = document.createElement('i');
-  indicator.setAttribute('aria-hidden', 'true');
-  field.append(input, indicator);
-  return { field, input };
+  input.value = value;
+  input.setAttribute('aria-label', text);
+  const face = document.createElement('span');
+  if (name === 'accent') {
+    face.dataset.accent = value;
+    face.append(createIcon('check'));
+    label.title = text;
+  } else face.textContent = text;
+  label.append(input, face);
+  form.querySelector('.' + name + 's')!.append(label);
 }
+
+function render(settings: Settings) {
+  page.dataset.theme = settings.theme;
+  page.dataset.accent = settings.accent;
+  for (const input of form.querySelectorAll('input')) {
+    const value = settings[input.name as keyof Settings];
+    input.checked = input.type === 'radio' ? value === input.value : value === true;
+  }
+  form.querySelector('select')!.value = settings.afterCopy;
+  preview(settings);
+}
+
+let pending = Promise.resolve();
+let revision = 0;
+let savedTimer: number | undefined;
+function notify(message: MessageKey) {
+  window.clearTimeout(savedTimer);
+  status.textContent = t(message);
+  status.classList.toggle('error', message === 'saveFailed');
+  if (message !== 'saveFailed') {
+    savedTimer = window.setTimeout(() => { status.textContent = ''; }, 2200);
+  }
+}
+
+function update(settings: Settings, message: MessageKey) {
+  render(settings);
+  const current = ++revision;
+  pending = pending.then(() => saveSettings(browser.storage.local, settings))
+    .then(() => { if (current === revision) notify(message); })
+    .catch(() => { if (current === revision) notify('saveFailed'); });
+}
+
+async function initialize() {
+  form.inert = true;
+  try {
+    render(await loadSettings(browser.storage.local));
+  } catch {
+    render(DEFAULT_SETTINGS);
+    notify('saveFailed');
+  }
+  form.addEventListener('change', () => {
+    const values = new FormData(form);
+    update(migrateSettings({
+      ...Object.fromEntries(values),
+      showDetails: values.has('showDetails'),
+      confirmOpen: values.has('confirmOpen'),
+      decoderDiagnostics: values.has('decoderDiagnostics'),
+    }), 'settingsSavedStatus');
+  });
+  form.addEventListener('reset', (event) => {
+    event.preventDefault();
+    update(DEFAULT_SETTINGS, 'settingsResetStatus');
+  });
+  form.inert = false;
+  const shortcuts = await browser.commands.getAll().catch(() => []);
+  const shortcut = shortcuts.find(({ name }) => name === '_execute_action')?.shortcut;
+  for (const keys of document.querySelectorAll('.keys')) {
+    if (!shortcut) keys.textContent = t('unassigned');
+    for (const key of shortcut?.split('+') ?? []) {
+      const cap = document.createElement('kbd');
+      cap.textContent = key;
+      keys.append(cap);
+    }
+  }
+}
+
+if (new URLSearchParams(location.search).get('onboarding') === '1') {
+  intro.hidden = false;
+  heading.hidden = form.hidden = true;
+  const keys = document.createElement('span');
+  keys.className = 'keys';
+  intro.querySelector('p')!.after(keys);
+  for (const part of ['Activate', 'Preview', 'Privacy', 'Restricted'] as const) {
+    const item = document.createElement('div');
+    const title = document.createElement('strong');
+    const copy = document.createElement('p');
+    title.textContent = t(`onboarding${part}Title`);
+    copy.textContent = t(`onboarding${part}Description`);
+    item.append(title, copy);
+    intro.querySelector('.education')!.append(item);
+  }
+  intro.querySelector('button')!.onclick = () => {
+    intro.hidden = true;
+    heading.hidden = form.hidden = false;
+    reveal(form);
+    history.replaceState(null, '', location.pathname);
+    heading.querySelector('h1')!.focus();
+  };
+}
+void initialize();

@@ -8,14 +8,15 @@ Participation in project spaces is governed by the [Code of Conduct](CODE_OF_CON
 
 Requirements:
 
-- Node.js 22.13 or newer
-- pnpm 9 or newer
+- Node.js 22.13.0
+- pnpm 11.9.0
 - A current Chromium-based browser and Firefox 140+ for cross-browser changes
 
 Install from the committed lockfile:
 
 ```bash
 pnpm install --frozen-lockfile
+pnpm exec playwright install chromium firefox
 ```
 
 Run Chromium or Firefox development mode:
@@ -32,15 +33,12 @@ WXT writes generated state to `.wxt/` and browser packages to `.output/`. These 
 1. Read the relevant product requirement in [docs/PRODUCT_SPEC.md](docs/PRODUCT_SPEC.md).
 2. Read [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the runtime boundary you will touch.
 3. Review [docs/SECURITY.md](docs/SECURITY.md) for changes involving decoded values, URLs, browser permissions, messaging, the clipboard, persistence, or network access.
-4. Check [docs/IMPLEMENTATION_PLAN.md](docs/IMPLEMENTATION_PLAN.md) and [docs/ROADMAP.md](docs/ROADMAP.md) before introducing a new feature or abstraction.
 
 If a change deliberately alters a documented product or security decision, update the documentation in the same commit.
 
 Notable user-visible changes should also update the `[Unreleased]` section of [CHANGELOG.md](CHANGELOG.md).
 
 ## Architecture and code standards
-
-Follow SOLID and DRY principles at the repository's actual boundaries:
 
 - Keep privileged WebExtension APIs in `entrypoints/` or narrowly scoped adapters.
 - Keep application sequencing in `src/application/`.
@@ -101,11 +99,11 @@ Compatibility claims in the README must be supported by maintained fixtures. Put
 
 ## UI contributions
 
-The overlay follows a Material 3 Expressive visual language without loading a component framework or remote font into arbitrary pages.
+Follow the [design system](docs/DESIGN_SYSTEM.md) and use the shared result renderer.
 
 - Preserve the closed Shadow Root and system-font-only implementation.
 - Use existing CSS custom properties and semantic colors before adding literals.
-- Keep controls at least 44 × 44 CSS pixels.
+- Preserve hit areas, spacing and keyboard access when resizing controls.
 - Maintain visible focus, readable hierarchy, and operability at 200% text scaling.
 - Test light, dark, `prefers-contrast: more`, and `prefers-reduced-motion` modes.
 - Motion should explain state changes and must not delay input or obscure the decoded value.

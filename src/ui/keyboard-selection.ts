@@ -17,8 +17,8 @@ export class KeyboardSelection {
 
   constructor(private readonly callbacks: KeyboardSelectionCallbacks) {}
 
-  start(bounds: SelectionBounds): void {
-    this.selection = centeredSelection(bounds);
+  start(bounds: SelectionBounds, previous?: SelectionRect): void {
+    this.selection = previous ?? centeredSelection(bounds);
     this.callbacks.onChange(this.selection);
   }
 

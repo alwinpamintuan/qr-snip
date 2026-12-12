@@ -1,9 +1,5 @@
 import { isAllowedOpenUrl } from '../src/core/result';
-import {
-  isOpenResultMessage,
-  isProbeContentResponse,
-  type ProbeContentResponse,
-} from '../src/core/messages';
+import { isOpenResultMessage } from '../src/core/messages';
 import { createI18n, type MessageKey, type Translator } from '../src/i18n/messages';
 import { loadSettings } from '../src/application/settings-store';
 
@@ -27,23 +23,18 @@ const FAILURE_MESSAGE_KEYS: Record<ActivationFailure, MessageKey> = {
 };
 
 export default defineBackground(() => {
-  const pendingActivations = new Map<number, Promise<void>>();
+  const capturing = new Set<number>();
   const t = createI18n(browser.i18n).t;
 
-  browser.action.onClicked.addListener((tab) => {
-    const tabId = tab.id;
-    if (tabId === undefined) {
-      void beginSnip(tab, t);
-      return;
+  browser.action.onClicked.addListener(async (tab) => {
+    const id = tab.id;
+    if (id === undefined || capturing.has(id)) return;
+    capturing.add(id);
+    try {
+      await beginSnip(id, tab, t);
+    } finally {
+      capturing.delete(id);
     }
-    if (pendingActivations.has(tabId)) return;
-
-    const activation = beginSnip(tab, t);
-    pendingActivations.set(tabId, activation);
-    const clearPendingActivation = () => {
-      if (pendingActivations.get(tabId) === activation) pendingActivations.delete(tabId);
-    };
-    void activation.then(clearPendingActivation, clearPendingActivation);
   });
 
   browser.runtime.onInstalled.addListener((details) => {
@@ -52,63 +43,43 @@ export default defineBackground(() => {
 
   browser.runtime.onMessage.addListener((message: unknown) => {
     if (!isOpenResultMessage(message) || !isAllowedOpenUrl(message.url)) return undefined;
-    return browser.tabs.create({ url: message.url });
+    return browser.tabs.create({ url: message.url }).then(() => true, () => false);
   });
 });
 
-async function beginSnip(
-  tab: Browser.tabs.Tab,
-  t: Translator,
-): Promise<void> {
-  if (tab.id === undefined || tab.windowId === undefined) {
-    await showActionError(tab.id, 'tab-closed', t);
-    return;
-  }
-  const tabId = tab.id;
-  const invocationId = crypto.randomUUID();
+async function beginSnip(tabId: number, tab: Browser.tabs.Tab, t: Translator): Promise<void> {
+  if (isRestrictedUrl(tab.url)) return showActionError(tabId, 'restricted-page', t);
 
-  if (isRestrictedUrl(tab.url)) {
-    await showActionError(tabId, 'restricted-page', t);
-    return;
-  }
-
-  let contentState: ProbeContentResponse;
+  let failure: ActivationFailure = 'injection-failed';
   try {
-    contentState = await ensureContentScript(tabId);
-  } catch (error) {
-    await showActionError(tabId, categorizeApiError(error, 'injection-failed'), t);
-    return;
-  }
-  if (contentState.occupied) return;
+    const probe = (): Promise<unknown> => browser.tabs.sendMessage(tabId, { type: 'PROBE_CONTENT' });
+    let state = await probe().catch(() => undefined);
+    if (state === undefined) {
+      await browser.scripting.executeScript({ target: { tabId }, files: ['/content-scripts/snipper.js'] });
+      state = await probe();
+    }
+    if (state === 'active') return;
+    if (state !== 'idle') return showActionError(tabId, failure, t);
 
-  const [captureResult, settingsResult] = await Promise.allSettled([
-    browser.tabs.captureVisibleTab(tab.windowId, { format: 'png' }),
-    loadSettings(browser.storage.local),
-  ]);
-  if (captureResult.status === 'rejected') {
-    await showActionError(tabId, categorizeApiError(captureResult.reason, 'capture-failed'), t);
-    return;
-  }
-  const settings = settingsResult.status === 'fulfilled' ? settingsResult.value : undefined;
-  if (!settings) {
-    await showActionError(tabId, 'extension-invalidated', t);
-    return;
-  }
-  if (!await tabIsCurrent(tabId, tab.url)) {
-    await showActionError(tabId, 'navigation-race', t);
-    return;
-  }
+    failure = 'navigation-race';
+    if (!await tabIsCurrent(tabId, tab.url)) return showActionError(tabId, failure, t);
+    failure = 'capture-failed';
+    const [capture, preferences] = await Promise.allSettled([
+      browser.tabs.captureVisibleTab(tab.windowId, { format: 'png' }),
+      loadSettings(browser.storage.local),
+    ]);
 
-  try {
+    if (capture.status === 'rejected') throw capture.reason;
+    if (preferences.status === 'rejected') return showActionError(tabId, 'extension-invalidated', t);
+    failure = 'navigation-race';
+    if (!await tabIsCurrent(tabId, tab.url)) return showActionError(tabId, failure, t);
+    const invocationId = crypto.randomUUID();
     const response = await browser.tabs.sendMessage(tabId, {
-      type: 'START_CAPTURE',
-      invocationId,
-      screenshotUrl: captureResult.value,
-      settings,
+      type: 'START_CAPTURE', invocationId, screenshotUrl: capture.value, settings: preferences.value,
     });
-    if (response?.invocationId !== invocationId) await showActionError(tabId, 'navigation-race', t);
+    if (response?.invocationId !== invocationId) await showActionError(tabId, failure, t);
   } catch (error) {
-    await showActionError(tabId, categorizeApiError(error, 'navigation-race'), t);
+    await showActionError(tabId, categorizeApiError(error, failure), t);
   }
 }
 
@@ -118,33 +89,10 @@ async function handleInstalled(reason: string): Promise<void> {
   await browser.tabs.create({ url: browser.runtime.getURL('/options.html?onboarding=1') });
 }
 
-async function ensureContentScript(tabId: number): Promise<ProbeContentResponse> {
-  const existing = await probeContentScript(tabId);
-  if (existing) return existing;
-
-  await browser.scripting.executeScript({
-    target: { tabId },
-    files: ['/content-scripts/snipper.js'],
-  });
-  const injected = await probeContentScript(tabId);
-  if (!injected) throw new Error('The QR Snip content script did not acknowledge injection.');
-  return injected;
-}
-
-async function probeContentScript(tabId: number): Promise<ProbeContentResponse | undefined> {
-  try {
-    const response: unknown = await browser.tabs.sendMessage(tabId, { type: 'PROBE_CONTENT' });
-    return isProbeContentResponse(response) ? response : undefined;
-  } catch {
-    // A missing receiver is expected on the first activation.
-    return undefined;
-  }
-}
-
 async function tabIsCurrent(tabId: number, initialUrl: string | undefined): Promise<boolean> {
   try {
     const current = await browser.tabs.get(tabId);
-    return current.url === initialUrl;
+    return current.active && current.url === initialUrl;
   } catch {
     return false;
   }

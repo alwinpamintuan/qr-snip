@@ -1,35 +1,38 @@
 import { createHash } from 'node:crypto';
 import { readFile, readdir } from 'node:fs/promises';
-import { join, resolve } from 'node:path';
+import { join } from 'node:path';
+import { releaseDirectory, runtimeArchives, sourceArchive, version } from './release-files.mjs';
 import { inflateRawSync } from 'node:zlib';
 
-const releaseDirectory = resolve('.output', 'releases');
-const archiveNames = (await readdir(releaseDirectory)).filter((name) => name.endsWith('.zip')).sort();
-if (archiveNames.length !== 3) throw new Error(`Expected three release archives, found ${archiveNames.length}.`);
+const expected = [...runtimeArchives.map(({ name }) => name), sourceArchive].sort();
+const actual = (await readdir(releaseDirectory)).filter(name => name.endsWith('.zip')).sort();
+if (JSON.stringify(actual) !== JSON.stringify(expected)) throw new Error(`Expected ${expected.join(', ')}.`);
 
-for (const archiveName of archiveNames) {
-  const archive = await readFile(join(releaseDirectory, archiveName));
+const checksums = [];
+for (const { name, target } of [...runtimeArchives, { name: sourceArchive }]) {
+  const archive = await readFile(join(releaseDirectory, name));
   const entries = readEntries(archive);
-  assertSafeNames(archiveName, entries);
-  if (!archiveName.includes('-source.zip')) assertStoreArchive(archiveName, entries);
-  assertNoSecrets(archiveName, archive, entries);
-  console.log(`${archiveName}: ${entries.length} inspected entries.`);
+  assertSafeNames(name, entries);
+  assertNoSecrets(name, archive, entries);
+  if (target) {
+    assertStoreArchive(name, entries);
+    const manifest = JSON.parse(entryContent(archive, entries.find(e => e.name === 'manifest.json')));
+    const firefox = Boolean(manifest.browser_specific_settings?.gecko);
+    if (manifest.version !== version || manifest.manifest_version !== 3 || firefox !== (target === 'firefox-mv3')) {
+      throw new Error(`Wrong browser or version in ${name}.`);
+    }
+    checksums.push(`${createHash('sha256').update(archive).digest('hex')}  ${name}`);
+  } else {
+    for (const file of ['package.json', 'pnpm-lock.yaml', 'wxt.config.ts', 'entrypoints/background.ts']) {
+      if (!entries.some(e => e.name === file)) throw new Error(`Missing ${file} from ${name}.`);
+    }
+  }
+  console.log(`${name}: ${entries.length} inspected entries.`);
 }
 
-const checksumLines = (await readFile(join(releaseDirectory, 'SHA256SUMS.txt'), 'utf8')).trim().split('\n');
-const expectedChecksumNames = archiveNames.filter((name) => !name.endsWith('-source.zip'));
-const checksumNames = [];
-for (const line of checksumLines) {
-  const match = /^([a-f0-9]{64})  (.+)$/u.exec(line);
-  if (!match) throw new Error(`Malformed checksum line: ${line}`);
-  checksumNames.push(match[2]);
-  const actual = createHash('sha256').update(await readFile(join(releaseDirectory, match[2]))).digest('hex');
-  if (actual !== match[1]) throw new Error(`Checksum mismatch for ${match[2]}.`);
-}
-if (checksumNames.join('\n') !== expectedChecksumNames.join('\n')) {
-  throw new Error(`Checksums must cover only public runtime archives: ${expectedChecksumNames.join(', ')}.`);
-}
-console.log(`Verified ${checksumLines.length} release checksums.`);
+const published = await readFile(join(releaseDirectory, 'SHA256SUMS.txt'), 'utf8');
+if (published.trimEnd() !== checksums.join('\n')) throw new Error('Runtime archive checksums do not match.');
+console.log(`Verified ${checksums.length} release checksums.`);
 
 function assertSafeNames(archiveName, entries) {
   for (const { name } of entries) {

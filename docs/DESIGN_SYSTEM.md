@@ -1,52 +1,20 @@
 # QR Snip design system
 
-QR Snip uses a purple Material 3 seed palette expressed through typed roles in `src/ui/theme-tokens.ts`. The runtime overlay and the extension-owned component gallery consume the same CSS custom properties; application modules do not choose colors, shapes, elevation, or motion directly.
+The scanner and settings preview share `src/ui/result-card.ts`, `src/ui/snipper-styles.ts` and the semantic roles in `src/ui/theme-tokens.ts`. The preview uses bundled sample assets and stays inert. The system font stack and locally bundled Lucide icons require no network requests.
 
-## Palette source
+## Hierarchy
 
-The palette was reviewed as a Material Theme Builder-style custom theme using purple seed `#76558F`. QR Snip keeps the generated role relationships but slightly strengthens several foreground roles to meet the product's overlay contrast needs on arbitrary captured pages.
+- During selection, keep the captured pixels sharp and the rest of the page dimmed. Hide the instruction bar during pointer drag and results. Keep keyboard guidance and geometry announcements during keyboard selection.
+- Anchor the 416 px result beside the selection with a 24 px gap. Try right, then left, then the vertical side with more space before centering. Preserve the initial top edge during expansion when there is room.
+- Lead with the ASCII hostname. Use the next row for the address and details disclosure. Ordinary long links show two lines until focused or expanded. Preserve the complete value for copying. Flagged addresses stay masked and scrollable.
+- Give structured codes a type heading, labeled fields and a disclosure for the scanned value. Confirm successful copies on the originating control when the result stays open.
+- Graphite uses white selection corners with a dark edge and a solid, high-contrast primary action. Keep surfaces neutral. Optional blue, violet, mint and peach accents apply to the frame and primary action. Offer system, light and dark themes.
+- Pair amber with a warning icon and explanation. Mask embedded credentials. Make Close the filled action and keep Open anyway secondary.
+- Use visible keyboard focus and high-contrast boundaries. Keep selection geometry, keyboard results and dismissal immediate. Delay the scan indicator by 160 ms. Pointer results enter from the selected region over 160 ms. Use 120 ms for pointer feedback on disclosures and confirmation, and 160 ms for switches. Respect reduced motion. Keyboard actions and selection geometry update immediately.
 
-| Theme | Role pair | Values | Contrast |
-| --- | --- | --- | ---: |
-| Light | primary / on-primary | `#76558F` / `#FFFFFF` | 6.06:1 |
-| Light | primary-container / on-primary-container | `#F0DBFF` / `#2D0B43` | 13.13:1 |
-| Light | surface / on-surface | `#FFF7FF` / `#1E1A20` | 16.34:1 |
-| Light | surface / on-surface-variant | `#FFF7FF` / `#4C454F` | 8.81:1 |
-| Light | warning / on-warning | `#815500` / `#FFFFFF` | 6.50:1 |
-| Dark | primary / on-primary | `#DCB9F5` / `#422255` | 7.73:1 |
-| Dark | primary-container / on-primary-container | `#593A6D` / `#F0DBFF` | 7.23:1 |
-| Dark | surface / on-surface | `#161217` / `#F3E9F2` | 15.67:1 |
-| Dark | surface / on-surface-variant | `#161217` / `#D6CAD6` | 11.72:1 |
-| Dark | warning / on-warning | `#FFB95C` / `#452B00` | 7.72:1 |
+## First run and preferences
 
-Contrast values use WCAG 2 relative luminance. Text and icons use role pairs at or above 4.5:1. Large non-text boundaries target at least 3:1, and `prefers-contrast: more` adds explicit two-pixel outline boundaries.
-
-## Expressive rules
-
-- Shape contrast identifies hierarchy: circular icon actions, asymmetric status containers, pill guidance, and a large asymmetric result surface.
-- Motion uses short, bounded springs for state changes and is eliminated by `prefers-reduced-motion`.
-- Every actionable target is at least 44 by 44 CSS pixels and has a three-pixel focus indicator.
-- Warning colors communicate caution only alongside an icon, heading, and explanatory text.
-- The system font stack avoids remote font requests and preserves the local-only runtime model.
-
-## Motion hierarchy
-
-Motion follows the interaction hierarchy rather than decorating every update:
-
-1. **Functional state transitions** use a short spring entrance or exit for the overlay, result surface, retry, toast, and dismissal. The result contents reveal in a small stagger so the heading and primary action remain easy to locate.
-2. **Interaction feedback** uses a firmer spring for button presses, selection start/completion, toggle-thumb changes, saved/reset status, and warning icons. Pointer-drag and keyboard selection geometry is written directly every frame; transforms never interpolate the crop coordinates.
-3. **Ambient progress** is limited to the active scan. A low-opacity outline pulse and narrow moving highlight sit around or lightly over the selection without masking the QR modules.
-
-The typed presets and spring sampler live in `src/ui/motion.ts`; timing and spring characteristics are centralized with the other design tokens in `src/ui/theme-tokens.ts`. A new animation replaces any motion already owned by that element.
-
-When `prefers-reduced-motion: reduce` matches, Web Animations immediately apply their final keyframe and CSS ambient effects run for no meaningful duration or repetition. Focus changes, live-region announcements, and control state changes are always synchronous in both modes.
-
-Performance limits:
-
-- Persistent effects are allowed only while decoding and stop when busy state ends.
-- Direct-manipulation coordinates are never animated.
-- Runtime motion is restricted to compositor-friendly `transform` and `opacity`; color, border, and theme continuity remain short CSS transitions.
-- Staggers stay below 55 ms per item, overshoot is bounded by the selected spring token, and settling completes within 480 ms.
+First run pairs the actual shortcut and instructions with the same example used in Settings. The two views share one preview. Settings reuses the existing card for theme and accent updates. Keep save feedback outside the form so changes never shift a control under the pointer.
 
 ## Visual gallery
 
@@ -58,4 +26,4 @@ Build the extension and open `gallery.html`. Query parameters make deterministic
 - `?scale=2`
 - `?dir=rtl`
 
-The browser test suite snapshots the required light, dark, increased-contrast, narrow, and 200% text combinations.
+The gallery shows ordinary and flagged links in collapsed and expanded states using the production result renderer. Browser tests attach snapshots for light, dark, increased contrast, narrow and 200% body text.

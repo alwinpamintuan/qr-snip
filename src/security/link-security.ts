@@ -77,3 +77,9 @@ function usesUnusualPort(url: URL): boolean {
   return !((url.protocol === 'http:' && url.port === '80')
     || (url.protocol === 'https:' && url.port === '443'));
 }
+
+/** Format from the parsed address so userinfo cannot leak through alternate URL spellings. */
+export function displayAddress(raw: string, url: URL): string {
+  if (!url.username && !url.password) return raw;
+  return url.protocol + '//••••@' + url.host + url.pathname + url.search + url.hash;
+}

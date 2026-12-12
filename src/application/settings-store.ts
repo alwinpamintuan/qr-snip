@@ -1,4 +1,4 @@
-import { DEFAULT_SETTINGS, migrateSettings, type Settings } from '../core/settings';
+import { DEFAULT_SETTINGS, isSettings, migrateSettings, type Settings } from '../core/settings';
 
 export const SETTINGS_STORAGE_KEY = 'settings';
 
@@ -11,7 +11,7 @@ export async function loadSettings(storage: SettingsStorage): Promise<Settings> 
   const stored = await storage.get(SETTINGS_STORAGE_KEY);
   const value = stored[SETTINGS_STORAGE_KEY];
   const settings = migrateSettings(value);
-  if (!settingsEqual(value, settings)) await saveSettings(storage, settings);
+  if (!isSettings(value)) await saveSettings(storage, settings);
   return settings;
 }
 
@@ -22,13 +22,4 @@ export async function saveSettings(storage: SettingsStorage, settings: Settings)
 export async function resetSettings(storage: SettingsStorage): Promise<Settings> {
   await saveSettings(storage, DEFAULT_SETTINGS);
   return DEFAULT_SETTINGS;
-}
-
-function settingsEqual(value: unknown, settings: Settings): boolean {
-  if (typeof value !== 'object' || value === null) return false;
-  const candidate = value as Partial<Settings>;
-  return candidate.version === settings.version
-    && candidate.theme === settings.theme
-    && candidate.closeAfterCopy === settings.closeAfterCopy
-    && candidate.decoderDiagnostics === settings.decoderDiagnostics;
 }

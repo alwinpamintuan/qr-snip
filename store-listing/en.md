@@ -10,4 +10,4 @@ Select, decode, and safely preview QR codes from the visible browser tab.
 
 QR Snip freezes the visible tab, lets you select one QR code, and decodes it locally on your device. Every result is previewed before any optional navigation. Suspicious link signals are explained directly, and screenshots or decoded values are never uploaded or stored.
 
-Permissions are limited to temporary access after you click the toolbar action or use the configured shortcut.
+QR Snip requests temporary access to the active tab when you start a scan. Local storage holds your preferences.

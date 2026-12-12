@@ -39,6 +39,7 @@ describe('result interpreter registry', () => {
       value: 'semi;colon\\slash',
       sensitive: true,
     });
+    expect(maskWifiPassword('WIFI:S:Guest;P:first;P:second;;')).toBe('WIFI:S:Guest;P:••••••••••;;');
     expect(maskWifiPassword(payload)).toBe(String.raw`WIFI:T:WPA;S:Guest;P:••••••••••;;`);
   });
 

@@ -1,39 +1,36 @@
 import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
-import { basename, join, resolve } from 'node:path';
-import packageMetadata from '../package.json' with { type: 'json' };
+import { readFile, writeFile } from 'node:fs/promises';
+import { join } from 'node:path';
+import { releaseDirectory, runtimeArchives, version } from './release-files.mjs';
 
-const releaseDirectory = resolve('.output', 'releases');
-await mkdir(releaseDirectory, { recursive: true });
-const commit = git('rev-parse', 'HEAD');
-const tag = process.env.GITHUB_REF_NAME || `v${packageMetadata.version}`;
-if (process.env.GITHUB_REF_TYPE === 'tag' && tag !== `v${packageMetadata.version}`) {
-  throw new Error(`Tag ${tag} does not match package version ${packageMetadata.version}.`);
+const tag = `v${version}`;
+const tagged = process.env.GITHUB_REF_TYPE === 'tag';
+if (tagged && process.env.GITHUB_REF_NAME !== tag) {
+  throw new Error(`Expected tag ${tag}, received ${process.env.GITHUB_REF_NAME}.`);
 }
 
-const changelog = await readFile(resolve('CHANGELOG.md'), 'utf8');
-const notesBody = changelogSection(changelog, packageMetadata.version)
-  || changelogSection(changelog, 'Unreleased')
-  || 'See CHANGELOG.md for release details.';
-const releaseNotes = `# QR Snip ${tag}\n\n${notesBody}\n\n## Release assurances\n\n- Chromium and Firefox Manifest V3 packages are built from commit \`${commit}\`.\n- Processing remains local and preview-first.\n- Reviewed permissions: \`activeTab\`, \`scripting\`, and settings-only \`storage\`.\n- Verify downloads with \`SHA256SUMS.txt\` and the GitHub artifact attestation.\n`;
-await writeFile(join(releaseDirectory, 'RELEASE_NOTES.md'), releaseNotes);
+const changelog = await readFile('CHANGELOG.md', 'utf8');
+const changes = changelogSection(changelog, version);
+if (tagged && !changes) throw new Error(`Missing changelog for ${tag}.`);
+const commit = execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim();
+const notes = `${changes || changelogSection(changelog, 'Unreleased') || 'Development build.'}
 
-const checksumFiles = [
-  `qr-snip-${packageMetadata.version}-chrome-mv3.zip`,
-  `qr-snip-${packageMetadata.version}-firefox-mv3.zip`,
-];
-const checksums = await Promise.all(checksumFiles.map(async (name) => `${hash(await readFile(join(releaseDirectory, name)))}  ${basename(name)}`));
-await writeFile(join(releaseDirectory, 'SHA256SUMS.txt'), `${checksums.join('\n')}\n`);
-console.log(`Generated release notes and ${checksums.length} public-archive checksums.`);
+### Installation
 
-function git(...args) {
-  return execFileSync('git', args, { encoding: 'utf8' }).trim();
-}
+- Chromium and Brave users can extract the Chrome ZIP and select **Load unpacked** in developer mode.
+- Firefox 140+ users can load the unsigned Firefox ZIP temporarily through **about:debugging**.
+- Verify both downloads with **SHA256SUMS.txt** and the GitHub attestations for commit \`${commit}\`.
 
-function hash(value) {
-  return createHash('sha256').update(value).digest('hex');
-}
+QR Snip decodes locally and requests only activeTab, scripting and storage. Browser-owned pages and extension stores restrict capture.
+`;
+await writeFile(join(releaseDirectory, 'RELEASE_NOTES.md'), notes);
+
+const checksums = await Promise.all(runtimeArchives.map(async ({ name }) => {
+  const archive = await readFile(join(releaseDirectory, name));
+  return `${createHash('sha256').update(archive).digest('hex')}  ${name}`;
+}));
+await writeFile(join(releaseDirectory, 'SHA256SUMS.txt'), checksums.join('\n') + '\n');
 
 function changelogSection(changelog, heading) {
   const marker = `## [${heading}]`;

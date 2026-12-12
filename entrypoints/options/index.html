@@ -3,10 +3,63 @@
   <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="manifest.open_in_tab" content="true">
     <title>QR Snip</title>
   </head>
   <body>
-    <div id="app"></div>
+    <main id="app">
+      <header><span id="logo"></span><strong data-text="extensionName"></strong><span role="status"></span></header>
+      <div class="heading">
+        <h1 data-text="optionsTitle" tabindex="-1"></h1>
+        <button type="reset" form="settings" data-text="resetSettingsAction"></button>
+      </div>
+      <div class="columns">
+        <section id="intro" hidden>
+          <h1 data-text="onboardingTitle"></h1>
+          <p data-text="onboardingIntro"></p>
+          <div class="education"></div>
+          <button data-text="startAction"></button>
+        </section>
+        <form id="settings" autocomplete="off">
+          <h2 data-text="appearance"></h2>
+          <div class="field">
+            <span id="theme-label" data-text="themeSettingLabel"></span>
+            <div class="themes" role="radiogroup" aria-labelledby="theme-label"></div>
+          </div>
+          <div class="field">
+            <span id="accent-label" data-text="accent"></span>
+            <div class="accents" role="radiogroup" aria-labelledby="accent-label"></div>
+          </div>
+          <h2 data-text="scanning"></h2>
+          <div class="field"><span data-text="shortcut"></span><span class="keys"></span></div>
+          <label class="field">
+            <span data-text="afterCopy"></span>
+            <select name="afterCopy">
+              <option value="stay" data-text="stay"></option>
+              <option value="close" data-text="closeAction"></option>
+              <option value="scan" data-text="scanAnotherAction"></option>
+            </select>
+          </label>
+          <label class="field"><span data-text="showDetails"></span><input type="checkbox" name="showDetails"></label>
+          <label class="field"><span data-text="confirmOpen"></span><input type="checkbox" name="confirmOpen"></label>
+          <details>
+            <summary class="field" data-text="advanced"></summary>
+            <div class="advanced-body">
+              <label class="field">
+                <span data-text="decoderDiagnosticsLabel"></span>
+                <input type="checkbox" name="decoderDiagnostics" aria-describedby="diagnostic-hint">
+              </label>
+              <p id="diagnostic-hint" data-text="decoderDiagnosticsDescription"></p>
+            </div>
+          </details>
+        </form>
+        <section class="preview">
+          <h2 data-text="livePreview"></h2>
+          <div id="sample" inert></div>
+          <p id="privacy" data-text="settingsPrivacyDescription"></p>
+        </section>
+      </div>
+    </main>
     <script type="module" src="./main.ts"></script>
   </body>
 </html>

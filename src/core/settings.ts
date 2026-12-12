@@ -1,66 +1,53 @@
-export const SETTINGS_SCHEMA_VERSION = 1 as const;
-
-export type ThemePreference = 'system' | 'light' | 'dark';
+export const SETTINGS_SCHEMA_VERSION = 2 as const;
+export const THEMES = ['system', 'light', 'dark'] as const;
+export const ACCENTS = ['graphite', 'blue', 'violet', 'mint', 'peach'] as const;
+export const COPY_BEHAVIORS = ['stay', 'close', 'scan'] as const;
 
 export type Settings = Readonly<{
   version: typeof SETTINGS_SCHEMA_VERSION;
-  theme: ThemePreference;
-  closeAfterCopy: boolean;
+  theme: typeof THEMES[number];
+  accent: typeof ACCENTS[number];
+  afterCopy: typeof COPY_BEHAVIORS[number];
+  showDetails: boolean;
+  confirmOpen: boolean;
   decoderDiagnostics: boolean;
 }>;
 
 export const DEFAULT_SETTINGS: Settings = Object.freeze({
   version: SETTINGS_SCHEMA_VERSION,
   theme: 'system',
-  closeAfterCopy: false,
+  accent: 'graphite',
+  afterCopy: 'stay',
+  showDetails: false,
+  confirmOpen: false,
   decoderDiagnostics: false,
 });
 
-const THEME_PREFERENCES = new Set<ThemePreference>(['system', 'light', 'dark']);
+function choice<T extends string>(choices: readonly T[], value: unknown, fallback: T): T {
+  return choices.find((item) => item === value) ?? fallback;
+}
 
 export function migrateSettings(value: unknown): Settings {
   if (!isRecord(value)) return DEFAULT_SETTINGS;
-
-  if (value.version === SETTINGS_SCHEMA_VERSION) {
-    return {
-      version: SETTINGS_SCHEMA_VERSION,
-      theme: isThemePreference(value.theme) ? value.theme : DEFAULT_SETTINGS.theme,
-      closeAfterCopy: booleanOrDefault(value.closeAfterCopy, DEFAULT_SETTINGS.closeAfterCopy),
-      decoderDiagnostics: booleanOrDefault(value.decoderDiagnostics, DEFAULT_SETTINGS.decoderDiagnostics),
-    };
-  }
-
-  // Development builds before the versioned schema stored these fields without a version.
-  if (value.version === undefined || value.version === 0) {
-    return {
-      version: SETTINGS_SCHEMA_VERSION,
-      theme: value.theme === 'auto'
-        ? 'system'
-        : isThemePreference(value.theme) ? value.theme : DEFAULT_SETTINGS.theme,
-      closeAfterCopy: booleanOrDefault(value.closeAfterCopy, DEFAULT_SETTINGS.closeAfterCopy),
-      decoderDiagnostics: booleanOrDefault(value.decoderDiagnostics, DEFAULT_SETTINGS.decoderDiagnostics),
-    };
-  }
-
-  return DEFAULT_SETTINGS;
+  if (value.version !== undefined && value.version !== 0 && value.version !== 1
+    && value.version !== SETTINGS_SCHEMA_VERSION) return DEFAULT_SETTINGS;
+  return {
+    version: SETTINGS_SCHEMA_VERSION,
+    theme: choice(THEMES, value.theme, DEFAULT_SETTINGS.theme),
+    accent: choice(ACCENTS, value.accent, DEFAULT_SETTINGS.accent),
+    afterCopy: value.version !== SETTINGS_SCHEMA_VERSION && value.closeAfterCopy === true
+      ? 'close' : choice(COPY_BEHAVIORS, value.afterCopy, DEFAULT_SETTINGS.afterCopy),
+    showDetails: value.showDetails === true,
+    confirmOpen: value.confirmOpen === true,
+    decoderDiagnostics: value.decoderDiagnostics === true,
+  };
 }
 
 export function isSettings(value: unknown): value is Settings {
   if (!isRecord(value)) return false;
-  return value.version === SETTINGS_SCHEMA_VERSION
-    && isThemePreference(value.theme)
-    && typeof value.closeAfterCopy === 'boolean'
-    && typeof value.decoderDiagnostics === 'boolean';
-}
-
-function isThemePreference(value: unknown): value is ThemePreference {
-  return typeof value === 'string' && THEME_PREFERENCES.has(value as ThemePreference);
-}
-
-function booleanOrDefault(value: unknown, fallback: boolean): boolean {
-  return typeof value === 'boolean' ? value : fallback;
+  return Object.entries(migrateSettings(value)).every(([key, field]) => value[key] === field);
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null;
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
 }

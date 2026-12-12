@@ -7,17 +7,17 @@ QR Snip treats both the host page and every decoded QR payload as untrusted. It 
 The default behavior is deliberately preview-first:
 
 1. QR Snip decodes the selected pixels.
-2. It displays the complete payload as selectable text.
+2. It renders the preview as text, masks link credentials and Wi-Fi passwords, and limits the displayed length.
 3. It never navigates automatically.
 4. The user must explicitly choose Open.
-5. Links with suspicious signals show the reasons directly in the first preview and use an explicit “Open anyway” action.
+5. Links with suspicious signals show a warning summary and expandable findings in the first preview and use an explicit “Open anyway” action.
 6. The background validates the protocol again before creating a tab.
 
 ## Current controls
 
 ### Least privilege
 
-Only `activeTab`, `scripting`, and `storage` are declared. `storage` contains one versioned settings record (theme, close-after-copy, and decoder-diagnostics preference) and never contains page-derived data. Firefox additionally declares the special `data_collection_permissions` value `none`; this is a no-collection disclosure, not access to user data. The extension has no persistent host permission, browsing history, tabs metadata, clipboard permission, downloads permission, or remote host access. Page access starts after the toolbar/shortcut gesture and ends with the browser's `activeTab` lifetime.
+Only `activeTab`, `scripting`, and `storage` are declared. `storage` contains one versioned settings record (theme, accent, after-copy action, expanded details, extra confirmation and decoder diagnostics) and never contains page-derived data. Firefox additionally declares the special `data_collection_permissions` value `none`; this is a no-collection disclosure, not access to user data. The extension has no persistent host permission, browsing history, tabs metadata, clipboard permission, downloads permission, or remote host access. Page access starts after the toolbar/shortcut gesture and ends with the browser's `activeTab` lifetime.
 
 ### Local-only processing
 
@@ -49,13 +49,13 @@ HTTP(S) links are assessed for understandable, deterministic warning signals:
 - localhost, `.local`, loopback, link-local, and RFC 1918-style private IPv4 destinations; and
 - explicit non-default ports.
 
-These heuristics do not claim to detect phishing. They add understandable context around common ambiguity and local-network risks. A warned destination immediately shows the scanned value, canonical destination when different, every detected signal, and an explicit **Open anyway** action. There is no information-free intermediate step.
+These heuristics do not claim to detect phishing. They add understandable context around common ambiguity and local-network risks. A warned destination immediately shows the hostname, a masked address, a summary of the main concerns and an explicit **Open anyway** action. Expand the findings for the full list and any differing normalized destination. Copy and Open preserve embedded credentials.
 
 ## Threat analysis
 
 | Threat | Impact | Existing mitigation | Residual risk / next step |
 | --- | --- | --- | --- |
-| Malicious QR opens phishing or malware | User leaves trusted context | Full preview; no automatic open; warning heuristics; explicit click | Safe-looking HTTPS can still be malicious. Consider optional reputation checks only with separate consent and a clear privacy tradeoff. |
+| Malicious QR opens phishing or malware | User leaves trusted context | Preview; no automatic open; warning heuristics; explicit click | Safe-looking HTTPS can still be malicious. |
 | `javascript:` or `data:` execution | Code execution/navigation | Protocol allow list in two runtime boundaries | Maintain regression tests for encoded/mixed-case variants. |
 | QR payload injects HTML | UI/script injection | All untrusted values use `textContent` | Add DOM-focused tests before any rich preview renderer. |
 | QR points to router/admin/private service | CSRF-like or network probing after navigation | Local/private targets receive an inline warning and explicit “Open anyway” action | Navigation itself can still make a GET request. Never prefetch destination metadata. |
@@ -86,7 +86,7 @@ Developers must not:
 
 Before every store release:
 
-1. Run `pnpm check:full`, `pnpm audit:prod`, and `pnpm release:verify`; inspect both generated manifests and store archives for permissions, content scripts, web-accessible resources, externally connectable endpoints, development files, and secret-like material.
+1. Run `pnpm release:verify` and inspect both generated manifests and store archives for permissions, content scripts, web-accessible resources, externally connectable endpoints, development files, and secret-like material.
 2. Search runtime bundles for `fetch`, XHR, WebSocket, analytics SDKs, and remote URLs.
 3. Fuzz result interpretation with mixed case, whitespace, control characters, long inputs, encoded URLs, Unicode domains, IPv4 variants, IPv6, malformed mail/tel values, and malformed structured payloads.
 4. Confirm every navigation passes through `isAllowedOpenUrl` in the background.

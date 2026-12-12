@@ -9,6 +9,7 @@ const types = new Map([
   ['.json', 'application/json'], ['.png', 'image/png'], ['.svg', 'image/svg+xml'],
 ]);
 
+const port = Number(process.env.QR_SNIP_TEST_PORT ?? 43174);
 createServer(async (request, response) => {
   const url = new URL(request.url ?? '/', 'http://127.0.0.1');
   const requestedPath = url.pathname.startsWith('/harness/')
@@ -32,4 +33,4 @@ createServer(async (request, response) => {
   } catch {
     response.writeHead(404, { 'content-type': 'text/plain' }).end('Not found');
   }
-}).listen(4174, '127.0.0.1', () => console.log('QR Snip fixtures: http://127.0.0.1:4174'));
+}).listen(port, '127.0.0.1', () => console.log('QR Snip fixtures: http://127.0.0.1:' + port));

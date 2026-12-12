@@ -2,7 +2,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdir, readFile, readdir, rm, stat, writeFile } from 'node:fs/promises';
 import { join, relative, resolve } from 'node:path';
 import { deflateRawSync } from 'node:zlib';
-import packageMetadata from '../package.json' with { type: 'json' };
+import { releaseDirectory, runtimeArchives, sourceArchive } from './release-files.mjs';
 
 const crcTable = Array.from({ length: 256 }, (_, index) => {
   let value = index;
@@ -10,25 +10,15 @@ const crcTable = Array.from({ length: 256 }, (_, index) => {
   return value >>> 0;
 });
 
-const releaseDirectory = resolve('.output', 'releases');
 const sourceEpoch = releaseEpoch();
 await rm(releaseDirectory, { recursive: true, force: true });
 await mkdir(releaseDirectory, { recursive: true });
 
-const archives = [
-  {
-    name: `qr-snip-${packageMetadata.version}-chrome-mv3.zip`,
-    files: await directoryFiles(resolve('.output', 'chrome-mv3')),
-  },
-  {
-    name: `qr-snip-${packageMetadata.version}-firefox-mv3.zip`,
-    files: await directoryFiles(resolve('.output', 'firefox-mv3')),
-  },
-  {
-    name: `qr-snip-${packageMetadata.version}-firefox-source.zip`,
-    files: trackedSourceFiles(),
-  },
-];
+const archives = await Promise.all(runtimeArchives.map(async ({ name, target }) => ({
+  name,
+  files: await directoryFiles(resolve('.output', target)),
+})));
+archives.push({ name: sourceArchive, files: trackedSourceFiles() });
 
 for (const archive of archives) {
   const output = join(releaseDirectory, archive.name);

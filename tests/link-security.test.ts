@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { assessLinkSecurity } from '../src/security/link-security';
+import { assessLinkSecurity, displayAddress } from '../src/security/link-security';
 
 describe('link security assessment', () => {
   it('does not add friction to an ordinary HTTPS destination', () => {
@@ -8,6 +8,11 @@ describe('link security assessment', () => {
       risks: [],
       hostname: { ascii: 'example.com', unicode: 'example.com' },
     });
+  });
+
+  it('conceals credentials even with an encoded password or repeated @', () => {
+    const address = 'https://name@org:pass%20word@example.com:8080/a?q=1#top';
+    expect(displayAddress(address, new URL(address))).toBe('https://••••@example.com:8080/a?q=1#top');
   });
 
   it('flags unencrypted destinations', () => {

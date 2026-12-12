@@ -1,26 +1,23 @@
-import { WorkerQrDecoder, type DecodeOutcome, type QrDecoder } from '../core/decode';
-import { displayPayload } from '../core/result';
+import { WorkerQrDecoder, type QrDecoder } from '../core/decode';
 import { interpretResult } from '../core/interpreters/registry';
-import { maskWifiPassword } from '../core/interpreters/structured';
-import type { InterpretedResult, ResultField, ResultFieldLabel, ResultKind } from '../core/interpreters/contract';
 import { toPixelCrop, type SelectionRect } from '../core/selection';
-import type { MessageKey, Translator } from '../i18n/messages';
-import { assessLinkSecurity, type LinkRisk, type LinkSecurityAssessment } from '../security/link-security';
-import { toUnicode } from 'punycode';
 import { KeyboardSelection } from '../ui/keyboard-selection';
 import { SelectionGesture } from '../ui/selection-gesture';
-import { SnipperView, type SummaryFieldPresentation } from '../ui/snipper-view';
+import { SnipperView } from '../ui/snipper-view';
+import type { Translator } from '../i18n/messages';
+import type { ResultPresentation } from '../ui/result-card';
+import { ResultPresenter } from './result-presenter';
 import { DEFAULT_SETTINGS, type Settings } from '../core/settings';
 
 export class SnipperApplication {
   private gesture: SelectionGesture | null = null;
   private keyboardSelection: KeyboardSelection | null = null;
+  private phase: 'idle' | 'preparing' | 'selecting' | 'decoding' | 'result' = 'idle';
   private keyboardMode = false;
   private screenshotUrl = '';
-  private invocationId = '';
   private decodeController: AbortController | null = null;
+  private opening: AbortController | null = null;
   private settings: Settings = DEFAULT_SETTINGS;
-  private diagnostics: Readonly<{ summary: string; previewUrl?: string }> | undefined;
 
   constructor(
     private readonly view: SnipperView,
@@ -28,32 +25,30 @@ export class SnipperApplication {
     private readonly decoder: QrDecoder = new WorkerQrDecoder(),
   ) {}
 
-  get isOccupied(): boolean {
-    return this.view.isMounted;
+  get active(): boolean {
+    return this.phase !== 'idle';
   }
 
-  start(invocationId: string, screenshotUrl: string, settings: Settings = DEFAULT_SETTINGS): void {
-    this.destroy(false);
-    this.invocationId = invocationId;
+  start(screenshotUrl: string, settings: Settings = DEFAULT_SETTINGS): void {
+    this.destroy();
+    this.phase = 'preparing';
     this.screenshotUrl = screenshotUrl;
     this.settings = settings;
-    this.diagnostics = undefined;
     this.view.mount(screenshotUrl, {
       onClose: () => this.destroy(),
       onKeyboardSelection: () => this.beginKeyboardSelection(),
       onSnapshotReady: () => this.onSnapshotReady(),
       onSnapshotError: () => this.showDecodeFailure('image-error'),
-    }, settings.theme);
+    }, settings);
     this.gesture = new SelectionGesture(this.view.selectionSurface, {
-      onStart: (selection) => this.view.beginSelection(selection),
-      onChange: (selection) => {
+      onStart: () => {
+        this.view.beginSelection();
         this.view.setKeyboardSelectionActionVisible(true);
         this.keyboardMode = false;
         this.keyboardSelection?.cancel();
-        this.view.showSelection(selection);
       },
+      onChange: (selection) => this.view.showSelection(selection),
       onComplete: (selection) => {
-        this.view.completeSelection();
         void this.scan(selection);
       },
       onInvalid: () => this.rejectSmallSelection(),
@@ -61,18 +56,21 @@ export class SnipperApplication {
     this.keyboardSelection = new KeyboardSelection({
       onChange: (selection) => {
         this.view.showSelection(selection);
-        this.view.settleSelection();
         this.view.announceSelection(selection);
       },
       onComplete: (selection) => {
-        this.view.completeSelection();
         void this.scan(selection);
       },
     });
+    window.addEventListener('pagehide', this.onPageHide);
     window.addEventListener('keydown', this.onKeyDown, true);
   }
 
-  destroy(animateDismissal = true): void {
+  private readonly onPageHide = () => this.destroy();
+
+  destroy(): void {
+    window.removeEventListener('pagehide', this.onPageHide);
+    this.phase = 'idle';
     window.removeEventListener('keydown', this.onKeyDown, true);
     this.decodeController?.abort();
     this.decodeController = null;
@@ -82,12 +80,12 @@ export class SnipperApplication {
     this.keyboardSelection?.cancel();
     this.keyboardSelection = null;
     this.keyboardMode = false;
-    this.invocationId = '';
     this.screenshotUrl = '';
-    this.view.unmount(animateDismissal);
+    this.view.unmount();
   }
 
   private onSnapshotReady(): void {
+    this.phase = 'selecting';
     this.gesture?.attach();
     this.view.enableKeyboardSelection();
     this.view.setInstruction(this.t('dragInstruction'), this.t('cancelHint'));
@@ -95,10 +93,12 @@ export class SnipperApplication {
   }
 
   private async scan(selection: SelectionRect): Promise<void> {
-    if (!this.view.snapshotIsReady) return;
-    const invocationId = this.invocationId;
+    if (this.phase !== 'selecting' || !this.view.snapshotIsReady) return;
+    this.phase = 'decoding';
+    this.gesture?.detach();
     this.decodeController?.abort();
-    this.decodeController = new AbortController();
+    const controller = new AbortController();
+    this.decodeController = controller;
     this.view.setBusy(true);
     this.view.setInstruction(this.t('scanningTitle'), this.t('localProcessingHint'));
     const crop = toPixelCrop(
@@ -110,226 +110,131 @@ export class SnipperApplication {
     const outcome = await this.decoder.decode(
       this.screenshotUrl,
       crop,
-      this.decodeController.signal,
+      controller.signal,
       { captureDiagnostics: this.settings.decoderDiagnostics },
     );
-    if (!this.screenshotUrl || invocationId !== this.invocationId) return;
+    if (controller.signal.aborted || controller !== this.decodeController) return;
+    this.phase = 'result';
     this.view.setBusy(false);
     const decodedWidth = outcome.diagnostics?.width ?? crop.sw;
     const decodedHeight = outcome.diagnostics?.height ?? crop.sh;
-    this.diagnostics = this.settings.decoderDiagnostics ? {
+    const diagnostics = this.settings.decoderDiagnostics ? {
+      previewAlt: this.t('decoderPreviewAlt'),
       summary: this.t('decoderDiagnosticsSummary', [
         String(Math.round(performance.now() - startedAt)), String(decodedWidth), String(decodedHeight),
       ]),
       ...(outcome.diagnostics?.previewUrl ? { previewUrl: outcome.diagnostics.previewUrl } : {}),
     } : undefined;
     if (outcome.ok) {
-      this.previewResult(interpretResult(outcome.value));
+      const presenter = new ResultPresenter(this.t, this.settings, {
+        scan: () => this.reset(),
+        close: () => this.destroy(),
+        copy: (value, passwordOnly) => void this.copyValue(value, passwordOnly),
+        open: (url) => void this.openResult(url),
+      });
+      this.view.showResult({ ...presenter.present(interpretResult(outcome.value)), ...(diagnostics && { diagnostics }) });
     } else if (outcome.reason !== 'cancelled') {
-      this.showDecodeFailure(outcome.reason);
+      this.showDecodeFailure(outcome.reason, selection, diagnostics);
     }
   }
 
-  private previewResult(result: InterpretedResult): void {
-    const linkSecurity = result.kind === 'url' && result.openUrl
-      ? assessLinkSecurity(result.openUrl, toUnicode)
-      : undefined;
-    const displayed = this.displayPayload(
-      result.kind === 'wifi' ? maskWifiPassword(result.value) : result.value,
-    );
-
-    if (result.openUrl && linkSecurity?.requiresConfirmation) {
-      this.previewSuspiciousLink(result, linkSecurity);
+  private showDecodeFailure(
+    reason: 'not-found' | 'image-error' | 'resource-limit',
+    selection?: SelectionRect,
+    diagnostics?: ResultPresentation['diagnostics'],
+  ): void {
+    if (reason === 'not-found' && !diagnostics) {
+      this.reset(selection);
       return;
     }
-
+    this.phase = 'result';
     this.view.showResult({
-      title: this.t('resultFoundTitle'),
-      subtitle: this.t('resultSubtitle', [
-        this.resultKindLabel(result.kind),
-        displayed.truncated ? this.t('longValueSuffix') : '',
-      ]),
-      value: displayed.text,
-      ...(result.fields ? { summary: result.fields.map((field) => this.presentField(field)) } : {}),
-      ...(linkSecurity ? { hostname: linkSecurity.hostname } : {}),
-      isWarning: false,
-      ...(this.diagnostics ? { diagnostics: {
-        ...this.diagnostics,
-        previewAlt: this.t('decoderPreviewAlt'),
-      } } : {}),
-      actions: [
-        { label: this.t('scanAnotherAction'), icon: 'refresh', onSelect: () => this.reset() },
-        { label: this.t('copyAction'), icon: 'copy', onSelect: () => void this.copyValue(result.value) },
-        ...(result.openUrl ? [{
-          label: result.kind === 'url' ? this.t('openLinkAction') : this.t('openAction'),
-          icon: 'open' as const,
-          filled: true,
-          onSelect: () => this.openResult(result.openUrl!),
-        }] : []),
-      ],
-    });
-  }
-
-  private previewSuspiciousLink(result: InterpretedResult, assessment: LinkSecurityAssessment): void {
-    const url = result.openUrl!;
-    const scannedValue = this.displayPayload(result.value);
-    const resolvedDestination = this.displayPayload(url);
-    const contentWasTruncated = scannedValue.truncated || resolvedDestination.truncated;
-    this.view.showResult({
-      title: this.t('checkDestinationTitle'),
-      subtitle: this.t('warningSubtitle', [
-        String(assessment.risks.length),
-        this.t(assessment.risks.length === 1 ? 'warningSignalSingular' : 'warningSignalPlural'),
-        contentWasTruncated ? this.t('longValueSuffix') : '',
-      ]),
-      value: scannedValue.text,
-      review: {
-        scannedValue: scannedValue.text,
-        ...(result.value === url ? {} : { resolvedDestination: resolvedDestination.text }),
-        warnings: assessment.risks.map((risk) => this.riskMessage(risk)),
-        disclaimer: this.t('riskDisclaimer'),
-      },
-      hostname: assessment.hostname,
-      isWarning: true,
-      ...(this.diagnostics ? { diagnostics: {
-        ...this.diagnostics,
-        previewAlt: this.t('decoderPreviewAlt'),
-      } } : {}),
-      actions: [
-        { label: this.t('scanAnotherAction'), icon: 'refresh', onSelect: () => this.reset() },
-        { label: this.t('copyInsteadAction'), icon: 'copy', onSelect: () => void this.copyValue(result.value) },
-        { label: this.t('openAnywayAction'), icon: 'open', filled: true, onSelect: () => this.openResult(url) },
-      ],
-    });
-  }
-
-  private showDecodeFailure(reason: 'not-found' | 'image-error' | 'resource-limit'): void {
-    this.view.showResult({
-      title: this.t('tryWiderTitle'),
+      title: this.t(reason === 'resource-limit' ? 'smallerTitle' : reason === 'image-error' ? 'captureTitle' : 'tryWiderTitle'),
       subtitle: reason === 'not-found'
         ? this.t('notFoundMessage')
         : reason === 'resource-limit'
           ? this.t('resourceLimitMessage')
           : this.t('imageErrorMessage'),
-      value: this.t('selectionHelp'),
+      value: reason === 'image-error' ? this.t('captureHelp') : reason === 'not-found' ? this.t('selectionHelp') : '',
       isWarning: true,
-      ...(this.diagnostics ? { diagnostics: {
-        ...this.diagnostics,
-        previewAlt: this.t('decoderPreviewAlt'),
-      } } : {}),
+      ...(diagnostics && { diagnostics }),
       actions: [
         { label: this.t('cancelAction'), onSelect: () => this.destroy() },
-        { label: this.t('tryAgainAction'), icon: 'refresh', filled: true, onSelect: () => this.reset() },
+        ...(reason === 'image-error' ? [] : [
+          { label: this.t('tryAgainAction'), icon: 'refresh' as const, filled: true, onSelect: () => this.reset() },
+        ]),
       ],
     });
   }
 
-  private openResult(url: string): void {
-    void browser.runtime.sendMessage({ type: 'OPEN_RESULT', url });
-  }
-
-  private async copyValue(value: string): Promise<void> {
+  private async openResult(url: string): Promise<void> {
+    const current = this.decodeController;
+    if (!current || this.opening === current) return;
+    this.opening = current;
     try {
-      await navigator.clipboard.writeText(value);
-      this.onCopied();
+      const opened = await browser.runtime.sendMessage({ type: 'OPEN_RESULT', url });
+      if (!opened) throw new Error('Open request declined');
     } catch {
-      const copied = this.view.copyFallback(value);
-      if (copied) this.onCopied();
-      else this.view.showToast(this.t('copyFailedToast'));
+      if (current === this.decodeController) this.view.showToast(this.t('openFailed'));
+    } finally {
+      if (this.opening === current) this.opening = null;
     }
   }
 
-  private onCopied(): void {
-    if (this.settings.closeAfterCopy) this.destroy();
-    else this.view.showToast(this.t('copiedToast'));
+  private async copyValue(value: string, passwordOnly = false): Promise<void> {
+    const current = this.decodeController;
+    if (!current) return;
+    try {
+      await navigator.clipboard.writeText(value);
+    } catch {
+      if (current !== this.decodeController) return;
+      if (!this.view.copyFallback(value)) {
+        this.view.showToast(this.t('copyFailedToast'));
+        return;
+      }
+    }
+    if (current !== this.decodeController) return;
+    if (this.settings.afterCopy === 'close') return this.destroy();
+    if (this.settings.afterCopy === 'scan') {
+      this.reset();
+      this.view.showToast(this.t('copiedToast'));
+    } else {
+      this.view.showCopied(passwordOnly);
+    }
   }
 
   private rejectSmallSelection(): void {
     this.reset();
-    this.view.showToast(this.t('selectionTooSmallToast'));
+    this.view.setInstruction(this.t('selectionTooSmallToast'), this.t('cancelHint'));
   }
 
-  private reset(): void {
+  private reset(retry?: SelectionRect): void {
     this.decodeController?.abort();
     this.decodeController = null;
-    this.gesture?.cancel();
-    this.view.resetSelection();
+    this.phase = 'selecting';
+    this.gesture?.attach();
     this.view.setBusy(false);
     if (this.keyboardMode) {
-      this.beginKeyboardSelection();
+      this.beginKeyboardSelection(retry);
     } else {
+      this.gesture?.cancel();
+      this.view.resetSelection();
       this.view.setKeyboardSelectionActionVisible(true);
-      this.view.setInstruction(this.t('dragInstruction'), this.t('cancelHint'));
+      if (retry) this.view.setInstruction(this.t('retryHint'), this.t('retryGuidance'));
+      else this.view.setInstruction(this.t('dragInstruction'), this.t('cancelHint'));
       this.view.focusSelectionSurface();
     }
   }
 
-  private beginKeyboardSelection(): void {
-    if (!this.view.snapshotIsReady) return;
+  private beginKeyboardSelection(retry?: SelectionRect): void {
+    if (this.phase !== 'selecting' || !this.view.snapshotIsReady) return;
     this.keyboardMode = true;
     this.gesture?.cancel();
     this.view.resetSelection();
     this.view.setKeyboardSelectionActionVisible(false);
-    this.view.setInstruction(this.t('keyboardSelectionStarted'), this.t('keyboardSelectionHint'));
-    this.keyboardSelection?.start({ width: window.innerWidth, height: window.innerHeight });
+    this.view.setInstruction(this.t(retry ? 'retryHint' : 'keyboardSelectionStarted'), this.t('keyboardSelectionHint'));
+    this.keyboardSelection?.start({ width: window.innerWidth, height: window.innerHeight }, retry);
     this.view.focusSelectionSurface();
-  }
-
-  private displayPayload(value: string): Readonly<{ text: string; truncated: boolean }> {
-    const displayed = displayPayload(value);
-    return displayed.truncated
-      ? { text: `${displayed.text}\n\n${this.t('displayLimitedNotice')}`, truncated: true }
-      : displayed;
-  }
-
-  private resultKindLabel(kind: ResultKind): string {
-    const key: Record<ResultKind, MessageKey> = {
-      url: 'resultTypeUrl', email: 'resultTypeEmail', phone: 'resultTypePhone', wifi: 'resultTypeWifi',
-      contact: 'resultTypeContact', calendar: 'resultTypeCalendar', geo: 'resultTypeGeo', text: 'resultTypeText',
-    };
-    return this.t(key[kind]);
-  }
-
-  private presentField(field: ResultField): SummaryFieldPresentation {
-    const keys: Record<ResultFieldLabel, MessageKey> = {
-      networkName: 'fieldNetworkName', security: 'fieldSecurity', hiddenNetwork: 'fieldHiddenNetwork',
-      credentials: 'fieldCredentials', name: 'fieldName', organization: 'fieldOrganization',
-      email: 'fieldEmail', phone: 'fieldPhone', event: 'fieldEvent', starts: 'fieldStarts', ends: 'fieldEnds',
-      location: 'fieldLocation', latitude: 'fieldLatitude', longitude: 'fieldLongitude',
-      altitude: 'fieldAltitude', place: 'fieldPlace',
-    };
-    const label = this.t(keys[field.label]);
-    if (field.sensitive && typeof field.value === 'string') {
-      return {
-        label,
-        value: field.value,
-        sensitive: {
-          hiddenLabel: this.t('passwordHiddenValue'),
-          revealLabel: this.t('revealPasswordAction'),
-          hideLabel: this.t('hidePasswordAction'),
-          copyLabel: this.t('copyPasswordAction'),
-          onCopy: () => void this.copyValue(field.value as string),
-        },
-      };
-    }
-    return {
-      label,
-      value: typeof field.value === 'boolean'
-        ? this.t(field.value ? 'fieldValueYes' : 'fieldValueNo')
-        : field.value,
-    };
-  }
-
-  private riskMessage(risk: LinkRisk): string {
-    const key: Record<LinkRisk['code'], MessageKey> = {
-      unencrypted: 'riskUnencrypted',
-      credentials: 'riskCredentials',
-      'internationalized-domain': 'riskInternationalizedDomain',
-      'ip-address': 'riskIpAddress',
-      'local-network': 'riskLocalNetwork',
-      'unusual-port': 'riskUnusualPort',
-    };
-    return this.t(key[risk.code], risk.detail);
   }
 
   private readonly onKeyDown = (event: KeyboardEvent): void => {
@@ -339,6 +244,8 @@ export class SnipperApplication {
       this.destroy();
       return;
     }
+    if (this.phase !== 'selecting') return;
+    if (this.view.controlFocused && event.key === 'Enter') return;
     if (!this.keyboardMode && event.key.toLowerCase() === 'k' && !event.ctrlKey && !event.metaKey && !event.altKey) {
       event.preventDefault();
       event.stopPropagation();
