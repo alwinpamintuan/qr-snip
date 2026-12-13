@@ -1,4 +1,5 @@
 import QRCode from 'qrcode';
+import { PNG } from 'pngjs';
 import { chromium, expect, test, type BrowserContext, type CDPSession, type Page } from '@playwright/test';
 import { resolve } from 'node:path';
 
@@ -12,6 +13,7 @@ test.beforeAll(async ({}, testInfo) => {
   context = await chromium.launchPersistentContext('', {
     channel: 'chromium',
     headless: true,
+    ignoreDefaultArgs: ['--hide-scrollbars'],
     args: [`--disable-extensions-except=${extensionPath}`, `--load-extension=${extensionPath}`],
   });
   let worker = context.serviceWorkers()[0];
@@ -30,6 +32,10 @@ test.afterAll(async () => {
   await context.close();
 });
 
+test.afterEach(async () => {
+  if (await fixturePage.locator('[id^="qr-snip-"]').count()) await fixturePage.keyboard.press('Escape');
+});
+
 test('rapid actions keep a single capture and preserve the keyboard selection', async () => {
   const overlay = fixturePage.locator('[id^="qr-snip-"]');
   await Promise.all(Array.from({ length: 4 }, triggerAction));
@@ -39,6 +45,7 @@ test('rapid actions keep a single capture and preserve the keyboard selection', 
   await expect.poll(labels).toContain('Drag around a QR code');
   await fixturePage.keyboard.press('k');
   await fixturePage.keyboard.press('ArrowRight');
+  await expect.poll(labels).toContainEqual(expect.stringMatching(/^Selection at /));
   const before = await fixturePage.screenshot({ animations: 'disabled' });
   const host = await overlay.elementHandle();
   await triggerAction();
@@ -135,7 +142,10 @@ test('onboarding explains the privacy model and options persist locally', async 
     await options.getByLabel(color, { exact: true }).check();
     await expect(options.locator('#sample')).toHaveAttribute('data-accent', color.toLowerCase());
   }
+  await expect(options.getByLabel('After copying')).toHaveValue('close');
+  await expect(options.getByLabel('After opening a link')).toHaveValue('close');
   await options.getByLabel('After copying').selectOption('scan');
+  await options.getByLabel('After opening a link').selectOption('stay');
   await options.getByLabel('Show link details').check();
   await options.getByLabel('Always confirm before opening').check();
   await options.getByText('Advanced', { exact: true }).click();
@@ -145,6 +155,7 @@ test('onboarding explains the privacy model and options persist locally', async 
   await expect(options.getByLabel('Dark', { exact: true })).toBeChecked();
   await expect(options.getByLabel('Mint')).toBeChecked();
   await expect(options.getByLabel('After copying')).toHaveValue('scan');
+  await expect(options.getByLabel('After opening a link')).toHaveValue('stay');
   await expect(options.getByLabel('Always confirm before opening')).toBeChecked();
   await expect(options.locator('#sample')).toHaveAttribute('data-accent', 'mint');
   await expect(options.locator('#sample .security-review')).toBeVisible();
@@ -158,6 +169,7 @@ test('onboarding explains the privacy model and options persist locally', async 
     body: await options.screenshot({ fullPage: true }),
     contentType: 'image/png',
   });
+  const originalSize = options.viewportSize()!;
   await options.setViewportSize({ width: 360, height: 800 });
   await expect(options.locator('body')).not.toHaveCSS('overflow-x', 'scroll');
   expect(await options.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
@@ -169,6 +181,74 @@ test('onboarding explains the privacy model and options persist locally', async 
   await expect(options.getByRole('status')).toHaveText('Defaults restored');
   await expect(options.getByLabel('System')).toBeChecked();
   await expect(options.getByLabel('Graphite')).toBeChecked();
-  await expect(options.getByLabel('After copying')).toHaveValue('stay');
+  await expect(options.getByLabel('After copying')).toHaveValue('close');
+  await expect(options.getByLabel('After opening a link')).toHaveValue('close');
+  // Tab capture uses the shared browser window size, even after the narrow tab closes.
+  await options.setViewportSize(originalSize);
   await options.close();
+});
+
+test('opening the reviewed destination dismisses the scanner in the original tab', async () => {
+  const destination = new URL('?opened', fixturePage.url()).href;
+  const code = await QRCode.toDataURL(destination, { width: 240 });
+  await fixturePage.setContent(`<body style="margin:0"><img src="${code}"></body>`);
+  const session = await context.newCDPSession(fixturePage);
+  const tree = async () => (await session.send('Accessibility.getFullAXTree')).nodes;
+  await triggerAction();
+  await expect.poll(async () => (await tree()).some(n => n.name?.value === 'Drag around a QR code')).toBe(true);
+  await fixturePage.mouse.move(0, 0);
+  await fixturePage.mouse.down();
+  await fixturePage.mouse.move(250, 250);
+  await fixturePage.mouse.up();
+  const open = async () => (await tree()).find(n => n.role?.value === 'button' && n.name?.value === 'Open anyway');
+  await expect.poll(open).toBeTruthy();
+  const backendNodeId = (await open())?.backendDOMNodeId;
+  if (backendNodeId === undefined) throw new Error('Open action has no backing DOM node.');
+  await session.send('DOM.focus', { backendNodeId });
+  const opened = context.waitForEvent('page');
+  await fixturePage.keyboard.press('Enter');
+  const tab = await opened;
+  await expect(tab).toHaveURL(destination);
+  await expect(fixturePage.locator('[id^="qr-snip-"]')).toHaveCount(0);
+  await tab.close();
+  await session.detach();
+});
+
+test('frozen pixels stay registered across scrollbar layouts, drag, wheel and Escape', async () => {
+  await fixturePage.setViewportSize({ width: 1200, height: 720 });
+  await fixturePage.setContent(`<style>body{margin:0;height:200vh;background:white}
+    i{position:absolute;left:1090px;top:350px;width:5px;height:75px;background:black}</style><i></i>`);
+  const marker = async () => {
+    const image = PNG.sync.read(await fixturePage.screenshot({ clip: { x: 1050, y: 380, width: 100, height: 1 } }));
+    return Array.from({ length: image.width }, (_, x) => image.data[x * 4]!).findIndex(red => red < 80);
+  };
+  const session = await context.newCDPSession(fixturePage);
+  for (const layout of ['overflow-y:auto', 'overflow-y:scroll', 'scrollbar-gutter:stable', 'scrollbar-gutter:stable both-edges']) {
+    await test.step(layout, async () => {
+      await fixturePage.evaluate(css => { document.documentElement.style.cssText = css; }, layout);
+      // Chromium allows two visible-tab captures per second.
+      await fixturePage.waitForTimeout(550);
+      const before = await marker();
+      expect(before).toBeGreaterThanOrEqual(0);
+      await triggerAction();
+      await expect(fixturePage.locator('[id^="qr-snip-"]')).toHaveCount(1);
+      await expect.poll(async () => (await session.send('Accessibility.getFullAXTree')).nodes
+        .some(node => node.name?.value === 'Drag around a QR code')).toBe(true);
+      expect(await marker()).toBe(before);
+      await fixturePage.mouse.move(900, 300);
+      await fixturePage.mouse.wheel(0, 240);
+      await fixturePage.keyboard.press('PageDown');
+      await fixturePage.mouse.down();
+      await fixturePage.mouse.move(1150, 460, { steps: 5 });
+      expect(await marker()).toBe(before);
+      await fixturePage.mouse.up();
+      await fixturePage.keyboard.press('Escape');
+      await expect(fixturePage.locator('[id^="qr-snip-"]')).toHaveCount(0);
+      expect(await fixturePage.evaluate(() => scrollY)).toBe(0);
+      expect(await marker()).toBe(before);
+    });
+  }
+  await session.detach();
+  await fixturePage.mouse.wheel(0, 240);
+  await expect.poll(() => fixturePage.evaluate(() => scrollY)).toBeGreaterThan(0);
 });

@@ -17,7 +17,7 @@ The default behavior is deliberately preview-first:
 
 ### Least privilege
 
-Only `activeTab`, `scripting`, and `storage` are declared. `storage` contains one versioned settings record (theme, accent, after-copy action, expanded details, extra confirmation and decoder diagnostics) and never contains page-derived data. Firefox additionally declares the special `data_collection_permissions` value `none`; this is a no-collection disclosure, not access to user data. The extension has no persistent host permission, browsing history, tabs metadata, clipboard permission, downloads permission, or remote host access. Page access starts after the toolbar/shortcut gesture and ends with the browser's `activeTab` lifetime.
+Only `activeTab`, `scripting`, and `storage` are declared. Local storage contains one versioned settings record for theme, accent, behavior after copying and opening, expanded details, confirmation and decoder diagnostics. It never contains page-derived data. Firefox declares `none` for data collection. The extension requests no persistent host access, browsing history, tab metadata, clipboard or download permissions. Page access starts with the toolbar or shortcut gesture and ends with the browser's `activeTab` lifetime.
 
 ### Local-only processing
 

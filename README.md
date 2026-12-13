@@ -19,7 +19,7 @@ Download the browser ZIP and `SHA256SUMS.txt` from [Releases](https://github.com
 
 Prefer the keyboard? Press **K**, move with the arrows, hold **Shift** to resize or **Alt** for larger steps, then press **Enter** to scan. Pressing the toolbar shortcut again preserves the current selection or result.
 
-In Settings, preview a theme or accent, choose what happens after copying, expand details by default or require confirmation before opening. Advanced diagnostics show the local crop, dimensions and elapsed time.
+The scanner closes after a successful copy or open. If either action fails, the result stays available. In Settings, choose **Stay open** for either action or **Scan again** after copying. You can also preview a theme or accent, expand details by default and require confirmation before opening. Advanced diagnostics show the local crop, dimensions and elapsed time.
 
 ## Privacy and link review
 

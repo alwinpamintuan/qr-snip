@@ -26,7 +26,9 @@ export function themeStyles(scope: ':host' | ':root'): string {
       --qr-error: light-dark(#a72620, #ffb4ab);
       --qr-switch: light-dark(#82848a, #707277);
       --qr-active: light-dark(#fff, #55565a);
-      --qr-ease: cubic-bezier(.2, .8, .2, 1);
+      --qr-ease: cubic-bezier(.23, 1, .32, 1);
+      --qr-exit: 100ms;
+      --qr-reveal: 125ms;
       --qr-fast: 120ms;
       --qr-enter: 160ms;
     }

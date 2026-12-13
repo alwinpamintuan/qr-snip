@@ -1,13 +1,15 @@
-export const SETTINGS_SCHEMA_VERSION = 2 as const;
+export const SETTINGS_SCHEMA_VERSION = 3 as const;
 export const THEMES = ['system', 'light', 'dark'] as const;
 export const ACCENTS = ['graphite', 'blue', 'violet', 'mint', 'peach'] as const;
-export const COPY_BEHAVIORS = ['stay', 'close', 'scan'] as const;
+const OPEN_BEHAVIORS = ['close', 'stay'] as const;
+export const COPY_BEHAVIORS = [...OPEN_BEHAVIORS, 'scan'] as const;
 
 export type Settings = Readonly<{
   version: typeof SETTINGS_SCHEMA_VERSION;
   theme: typeof THEMES[number];
   accent: typeof ACCENTS[number];
   afterCopy: typeof COPY_BEHAVIORS[number];
+  afterOpen: typeof OPEN_BEHAVIORS[number];
   showDetails: boolean;
   confirmOpen: boolean;
   decoderDiagnostics: boolean;
@@ -17,7 +19,8 @@ export const DEFAULT_SETTINGS: Settings = Object.freeze({
   version: SETTINGS_SCHEMA_VERSION,
   theme: 'system',
   accent: 'graphite',
-  afterCopy: 'stay',
+  afterCopy: 'close',
+  afterOpen: 'close',
   showDetails: false,
   confirmOpen: false,
   decoderDiagnostics: false,
@@ -30,13 +33,15 @@ function choice<T extends string>(choices: readonly T[], value: unknown, fallbac
 export function migrateSettings(value: unknown): Settings {
   if (!isRecord(value)) return DEFAULT_SETTINGS;
   if (value.version !== undefined && value.version !== 0 && value.version !== 1
-    && value.version !== SETTINGS_SCHEMA_VERSION) return DEFAULT_SETTINGS;
+    && value.version !== 2 && value.version !== SETTINGS_SCHEMA_VERSION) return DEFAULT_SETTINGS;
+  // v2 persisted 'stay' on installation, even without a user choice.
+  const afterCopy = value.version === 2 && value.afterCopy === 'stay' ? 'close' : value.afterCopy;
   return {
     version: SETTINGS_SCHEMA_VERSION,
     theme: choice(THEMES, value.theme, DEFAULT_SETTINGS.theme),
     accent: choice(ACCENTS, value.accent, DEFAULT_SETTINGS.accent),
-    afterCopy: value.version !== SETTINGS_SCHEMA_VERSION && value.closeAfterCopy === true
-      ? 'close' : choice(COPY_BEHAVIORS, value.afterCopy, DEFAULT_SETTINGS.afterCopy),
+    afterCopy: choice(COPY_BEHAVIORS, afterCopy, DEFAULT_SETTINGS.afterCopy),
+    afterOpen: choice(OPEN_BEHAVIORS, value.afterOpen, DEFAULT_SETTINGS.afterOpen),
     showDetails: value.showDetails === true,
     confirmOpen: value.confirmOpen === true,
     decoderDiagnostics: value.decoderDiagnostics === true,

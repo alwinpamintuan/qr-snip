@@ -48,6 +48,7 @@ export class SelectionGesture {
   }
 
   private readonly onPointerDown = (event: PointerEvent): void => {
+    if (this.activePointerId !== null) return;
     const origin = event.composedPath()[0];
     if (event.button !== 0 || (origin instanceof Element && origin.closest('button, .result-card'))) return;
 
@@ -81,7 +82,8 @@ export class SelectionGesture {
     else this.callbacks.onInvalid();
   };
 
-  private readonly onPointerCancel = (): void => {
+  private readonly onPointerCancel = (event: PointerEvent): void => {
+    if (event.pointerId !== this.activePointerId) return;
     this.cancel();
     this.callbacks.onInvalid();
   };

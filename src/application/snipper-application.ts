@@ -26,7 +26,7 @@ export class SnipperApplication {
   ) {}
 
   get active(): boolean {
-    return this.phase !== 'idle';
+    return this.phase !== 'idle' || this.view.isDismissing;
   }
 
   start(screenshotUrl: string, settings: Settings = DEFAULT_SETTINGS): void {
@@ -35,7 +35,7 @@ export class SnipperApplication {
     this.screenshotUrl = screenshotUrl;
     this.settings = settings;
     this.view.mount(screenshotUrl, {
-      onClose: () => this.destroy(),
+      onClose: () => this.destroy(true),
       onKeyboardSelection: () => this.beginKeyboardSelection(),
       onSnapshotReady: () => this.onSnapshotReady(),
       onSnapshotError: () => this.showDecodeFailure('image-error'),
@@ -68,7 +68,7 @@ export class SnipperApplication {
 
   private readonly onPageHide = () => this.destroy();
 
-  destroy(): void {
+  destroy(dismiss = false): void {
     window.removeEventListener('pagehide', this.onPageHide);
     this.phase = 'idle';
     window.removeEventListener('keydown', this.onKeyDown, true);
@@ -81,13 +81,14 @@ export class SnipperApplication {
     this.keyboardSelection = null;
     this.keyboardMode = false;
     this.screenshotUrl = '';
-    this.view.unmount();
+    this.view.unmount(dismiss);
   }
 
   private onSnapshotReady(): void {
     this.phase = 'selecting';
     this.gesture?.attach();
     this.view.enableKeyboardSelection();
+    if (this.keyboardMode) return this.beginKeyboardSelection();
     this.view.setInstruction(this.t('dragInstruction'), this.t('cancelHint'));
     this.view.focusSelectionSurface();
   }
@@ -100,7 +101,6 @@ export class SnipperApplication {
     const controller = new AbortController();
     this.decodeController = controller;
     this.view.setBusy(true);
-    this.view.setInstruction(this.t('scanningTitle'), this.t('localProcessingHint'));
     const crop = toPixelCrop(
       selection,
       { width: window.innerWidth, height: window.innerHeight },
@@ -128,7 +128,7 @@ export class SnipperApplication {
     if (outcome.ok) {
       const presenter = new ResultPresenter(this.t, this.settings, {
         scan: () => this.reset(),
-        close: () => this.destroy(),
+        close: () => this.destroy(true),
         copy: (value, passwordOnly) => void this.copyValue(value, passwordOnly),
         open: (url) => void this.openResult(url),
       });
@@ -159,7 +159,7 @@ export class SnipperApplication {
       isWarning: true,
       ...(diagnostics && { diagnostics }),
       actions: [
-        { label: this.t('cancelAction'), onSelect: () => this.destroy() },
+        { label: this.t('cancelAction'), onSelect: () => this.destroy(true) },
         ...(reason === 'image-error' ? [] : [
           { label: this.t('tryAgainAction'), icon: 'refresh' as const, filled: true, onSelect: () => this.reset() },
         ]),
@@ -174,6 +174,7 @@ export class SnipperApplication {
     try {
       const opened = await browser.runtime.sendMessage({ type: 'OPEN_RESULT', url });
       if (!opened) throw new Error('Open request declined');
+      if (current === this.decodeController && this.settings.afterOpen === 'close') this.destroy(true);
     } catch {
       if (current === this.decodeController) this.view.showToast(this.t('openFailed'));
     } finally {
@@ -194,12 +195,12 @@ export class SnipperApplication {
       }
     }
     if (current !== this.decodeController) return;
-    if (this.settings.afterCopy === 'close') return this.destroy();
     if (this.settings.afterCopy === 'scan') {
       this.reset();
       this.view.showToast(this.t('copiedToast'));
     } else {
-      this.view.showCopied(passwordOnly);
+      this.view.showCopied(passwordOnly, this.settings.afterCopy === 'close');
+      if (this.settings.afterCopy === 'close') this.destroy(true);
     }
   }
 
@@ -244,14 +245,15 @@ export class SnipperApplication {
       this.destroy();
       return;
     }
-    if (this.phase !== 'selecting') return;
-    if (this.view.controlFocused && event.key === 'Enter') return;
-    if (!this.keyboardMode && event.key.toLowerCase() === 'k' && !event.ctrlKey && !event.metaKey && !event.altKey) {
+    if (this.phase !== 'selecting' && this.phase !== 'preparing') return;
+    if (event.key.toLowerCase() === 'k' && !event.ctrlKey && !event.metaKey && !event.altKey) {
       event.preventDefault();
       event.stopPropagation();
-      this.beginKeyboardSelection();
+      if (this.phase === 'preparing') this.keyboardMode = true;
+      else if (!this.keyboardMode) this.beginKeyboardSelection();
       return;
     }
+    if (this.phase !== 'selecting' || (this.view.controlFocused && event.key === 'Enter')) return;
     const handled = this.keyboardSelection?.handleKeyDown(event, {
       width: window.innerWidth,
       height: window.innerHeight,

@@ -17,6 +17,8 @@ Drag around one QR code with a little space on every side. Press **K** or choose
 
 ## Preferences
 
-Settings use the system theme and Graphite by default. The preview uses bundled sample data. Users can change theme and accent, expand details, request confirmation before opening, or choose to stay, close or scan again after copying. Diagnostics are off by default and show the selected crop and timing locally when enabled.
+Settings use the system theme and Graphite by default. The preview uses bundled sample data. Users can change theme and accent, expand details and request confirmation before opening. Diagnostics are off by default and show the selected crop and timing locally when enabled.
+
+The scanner closes after a successful copy or open. Each action has its own **Stay open** preference. Copy also offers **Scan again** on the frozen image. Cancelling confirmation or encountering an error keeps the result available.
 
 See [Design system](DESIGN_SYSTEM.md) for visual states, [Architecture](ARCHITECTURE.md) for data handling and [QA](QA.md) for test coverage.

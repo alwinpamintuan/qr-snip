@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 
 async function completeKeyboardSelection(page: Page): Promise<void> {
+  await expect(page.getByText('Drag around a QR code')).toBeVisible();
   await page.keyboard.press('k');
   await expect(page.getByRole('button', { name: 'Select with keyboard' })).toBeHidden();
   await page.keyboard.press('Alt+ArrowRight');
@@ -9,7 +10,7 @@ async function completeKeyboardSelection(page: Page): Promise<void> {
 }
 
 test('@critical decodes, previews, copies, and opens only after an explicit action', async ({ page }) => {
-  await page.goto('/harness/');
+  await page.goto('/harness/?stay');
   await expect(page.getByText('Drag around a QR code')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Select with keyboard' })).toBeVisible();
   await expect(page.locator('.qr-snip-app')).toBeFocused();
@@ -23,7 +24,37 @@ test('@critical decodes, previews, copies, and opens only after an explicit acti
   await expect(page.locator('.toast')).toContainText(/Copied to clipboard|Copy failed/);
   await page.getByRole('button', { name: 'Open link' }).click();
   await expect(page.getByTestId('test-state')).toContainText('OPEN_RESULT');
-  await expect(page).toHaveURL(/\/harness\/$/);
+  await expect(page.locator('.qr-snip-app')).toHaveCount(0);
+  await expect(page).toHaveURL(/\/harness\/\?stay$/);
+});
+
+test('copy closes by default only once the clipboard succeeds', async ({ page }) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, 'clipboard', { value: {
+      writeText: async (text: string) => {
+        if (!document.body.dataset.allowCopy) throw new Error('Denied');
+        document.body.dataset.copied = text;
+      },
+    } });
+    document.execCommand = () => false;
+  });
+  await page.goto('/harness/');
+  await completeKeyboardSelection(page);
+  const copy = page.getByRole('button', { name: 'Copy' });
+  await copy.click();
+  await expect(page.locator('.toast')).toContainText('Copy failed');
+  await page.evaluate(() => { document.body.dataset.allowCopy = 'yes'; });
+  await copy.click();
+  await expect(page.locator('body')).toHaveAttribute('data-copied', 'https://example.com/qr-snip');
+  await expect(page.locator('.qr-snip-app')).toHaveCount(0);
+});
+
+test('opening a link can leave the result available', async ({ page }) => {
+  await page.goto('/harness/?keepOpen');
+  await completeKeyboardSelection(page);
+  await page.getByRole('button', { name: 'Open link' }).click();
+  await expect(page.getByTestId('test-state')).toContainText('OPEN_RESULT');
+  await expect(page.getByRole('dialog')).toBeVisible();
 });
 
 test('pointer geometry stays direct while scan progress and result motion remain coordinated', async ({ page }) => {
@@ -39,6 +70,8 @@ test('pointer geometry stays direct while scan progress and result motion remain
   await page.mouse.up();
 
   await expect(page.locator('.qr-snip-app')).toHaveClass(/is-busy/);
+  await expect(page.locator('.top-bar')).toHaveAttribute('inert', '');
+  await expect(page.locator('.scrim')).toHaveCSS('backdrop-filter', 'none');
   expect(await selection.evaluate((element) =>
     getComputedStyle(element, '::after').animationName)).toBe('qr-selection-scan');
   await page.evaluate(() => window.dispatchEvent(new Event('finish-decode')));
@@ -117,10 +150,11 @@ test('@critical suspicious links expose every signal before Open anyway', async 
 
   await page.getByRole('button', { name: 'Open anyway' }).click();
   await expect(page.getByTestId('test-state')).toContainText('OPEN_RESULT');
+  await expect(page.locator('.qr-snip-app')).toHaveCount(0);
 });
 
 test('structured payloads show inactive summaries and preserve copy-only handling', async ({ page }) => {
-  await page.goto('/harness/?scenario=wifi');
+  await page.goto('/harness/?scenario=wifi&stay');
   await completeKeyboardSelection(page);
 
   await expect(page.getByRole('heading', { name: 'Wi-Fi network' })).toBeVisible();
@@ -163,6 +197,7 @@ test('a missed scan can be retried immediately with the keyboard', async ({ page
 
 test('keyboard selection keeps the code clear and honors the focused cancel control', async ({ page }) => {
   await page.goto('/harness/');
+  await expect(page.locator('.qr-snip-app')).toBeFocused();
   await page.keyboard.press('k');
   for (let i = 0; i < 10; i++) await page.keyboard.press('Alt+ArrowUp');
   const toolbar = await page.locator('.top-bar').boundingBox();
@@ -218,7 +253,7 @@ test('compact links reveal all parts and copy the complete address in place', as
     value: { writeText: async (value: string) => { document.body.dataset.copied = value; } },
   }));
   await page.setViewportSize({ width: 375, height: 740 });
-  await page.goto('/harness/?scenario=long-link');
+  await page.goto('/harness/?scenario=long-link&stay');
   await completeKeyboardSelection(page);
   const value = page.locator('.result-value');
   await expect(value).toBeVisible();
@@ -252,6 +287,7 @@ test('after copying can start a fresh selection', async ({ page }) => {
 test('long pseudo-localized RTL content remains operable', async ({ page }) => {
   await page.setViewportSize({ width: 420, height: 720 });
   await page.goto('/harness/?pseudo=long&dir=rtl&scenario=suspicious');
+  await expect(page.locator('.qr-snip-app')).toBeFocused();
   await page.keyboard.press('k');
   await page.keyboard.press('Enter');
 

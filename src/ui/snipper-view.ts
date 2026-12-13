@@ -5,7 +5,7 @@ import { createIcon } from './icons';
 import { SNIPPER_STYLES } from './snipper-styles';
 import type { Settings } from '../core/settings';
 import { renderResult, type ResultPresentation } from './result-card';
-import { trackInput, reveal } from './motion';
+import { fadeOut, trackInput, reveal } from './motion';
 import { placeResult } from './placement';
 
 let sharedStyleSheet: CSSStyleSheet | null | undefined;
@@ -33,6 +33,13 @@ export class SnipperView {
   private resize: ResizeObserver | null = null;
   private close: () => void = () => {};
   private returnFocus: HTMLElement | null = null;
+  private toolbar: HTMLElement | null = null;
+  private retiringCard: Animation | undefined;
+  private dismissal: Animation | undefined;
+
+  get isDismissing(): boolean {
+    return Boolean(this.dismissal);
+  }
 
   constructor(
     private readonly i18n: I18n,
@@ -71,6 +78,7 @@ export class SnipperView {
       inset: '0',
       zIndex: '2147483647',
       display: 'block',
+      overflow: 'clip',
     });
     this.root = this.host.attachShadow({ mode: this.shadowMode });
     this.host.dataset.theme = settings.theme;
@@ -81,29 +89,55 @@ export class SnipperView {
 
     this.screenshot = this.root.querySelector('.snapshot');
     this.selection = this.root.querySelector('.selection');
+    this.toolbar = this.root.querySelector('.top-bar');
     this.resultCard = this.root.querySelector('.result-card');
     this.toast = this.root.querySelector('.toast');
-    if (this.selection) this.selection.style.backgroundImage = `url("${screenshotUrl}")`;
-    const snapshot = this.screenshot;
-    this.screenshot?.addEventListener('load', () => {
-      if (snapshot === this.screenshot) callbacks.onSnapshotReady();
-    }, { once: true });
-    this.screenshot?.addEventListener('error', () => {
-      if (snapshot === this.screenshot) callbacks.onSnapshotError();
-    }, { once: true });
-    if (this.screenshot) this.screenshot.src = screenshotUrl;
+    const snapshot = this.screenshot!;
+    const surface = this.selectionSurface;
+    this.alignViewport();
+    const ready = (ok: boolean) => {
+      if (snapshot !== this.screenshot) return;
+      surface.classList.remove('preparing');
+      if (ok) callbacks.onSnapshotReady();
+      else callbacks.onSnapshotError();
+    };
+    snapshot.src = screenshotUrl;
+    void snapshot.decode().then(() => ready(true), () => ready(false));
     this.root.querySelector('[data-action="close"]')?.addEventListener('click', callbacks.onClose);
     this.root.querySelector('[data-action="keyboard"]')?.addEventListener('click', callbacks.onKeyboardSelection);
     this.resize = new ResizeObserver(this.placeCard);
     if (this.resultCard) this.resize.observe(this.resultCard);
-    window.addEventListener('resize', this.placeCard);
-    trackInput(this.selectionSurface);
-    this.selectionSurface.addEventListener('keydown', this.onTab);
+    window.addEventListener('resize', this.alignViewport);
+    trackInput(surface);
+    surface.addEventListener('keydown', this.onSurfaceKey);
+    surface.addEventListener('wheel', this.onWheel, { passive: false });
+  }
+
+  private readonly alignViewport = (): void => {
+    if (!this.host || !this.root) return;
+    // Reserved scrollbar gutters can shrink 100vw and offset the fixed host.
+    // Match the viewport used by capture, pointer events and crop conversion.
+    const { left, top } = this.host.getBoundingClientRect();
+    Object.assign(this.selectionSurface.style, {
+      left: `${-left}px`,
+      top: `${-top}px`,
+      width: `${window.innerWidth}px`,
+      height: `${window.innerHeight}px`,
+    });
+    this.placeCard();
+  };
+
+  private setToolbarHidden(hidden: boolean): void {
+    if (!this.toolbar) return;
+    this.toolbar.inert = hidden;
+    this.toolbar.setAttribute('aria-hidden', String(hidden));
   }
 
   beginSelection(): void {
     this.cancelAnnouncement();
-    this.selectionSurface.classList.add('dragging', 'pointer');
+    this.finishCardExit();
+    this.setToolbarHidden(true);
+    this.selectionSurface.classList.add('pointer');
     this.clearFeedback();
   }
 
@@ -115,7 +149,6 @@ export class SnipperView {
       top: `${rect.y}px`,
       width: `${rect.width}px`,
       height: `${rect.height}px`,
-      backgroundPosition: `${-rect.x}px ${-rect.y}px`,
     });
     if (!this.selectionSurface.classList.contains('pointer')) {
       this.selectionSurface.classList.toggle('toolbar-below', rect.y < 108 && rect.y + rect.height < innerHeight - 96);
@@ -127,22 +160,34 @@ export class SnipperView {
   resetSelection(): void {
     this.clearFeedback();
     this.rect = null;
-    this.selectionSurface.classList.remove('has-result', 'has-warning', 'dragging', 'pointer', 'toolbar-below');
+    this.selectionSurface.classList.remove('has-result', 'has-warning', 'pointer', 'toolbar-below');
     this.selection?.classList.remove('visible');
     this.selection?.setAttribute('aria-hidden', 'true');
-    if (this.resultCard) {
-      this.resultCard.hidden = true;
-      this.resultCard.replaceChildren();
-    }
+    this.setToolbarHidden(false);
+    const card = this.resultCard;
+    if (!card || card.hidden || this.retiringCard) return;
+    card.inert = true;
+    this.retiringCard = fadeOut(card);
+    if (this.retiringCard) this.retiringCard.onfinish = () => this.finishCardExit();
+    else this.finishCardExit();
+  }
+
+  private finishCardExit(): void {
+    this.retiringCard?.cancel();
+    this.retiringCard = undefined;
+    if (!this.resultCard?.inert) return;
+    this.resultCard.hidden = true;
+    this.resultCard.inert = false;
+    this.resultCard.replaceChildren();
   }
 
   private readonly placeCard = (): void => {
     const card = this.resultCard;
-    if (!card || card.hidden) return;
+    if (!card || card.hidden || card.inert) return;
     const width = card.offsetWidth;
     const height = card.offsetHeight;
     const { x, y } = placeResult(this.rect, { width, height },
-      { width: innerWidth, height: innerHeight }, this.initialHeight);
+      { width: this.selectionSurface.clientWidth, height: this.selectionSurface.clientHeight }, this.initialHeight);
     card.style.left = Math.round(x) + 'px';
     card.style.top = Math.round(y) + 'px';
     if (this.rect) {
@@ -156,6 +201,8 @@ export class SnipperView {
   showResult(presentation: ResultPresentation): void {
     const card = this.resultCard;
     if (!card) return;
+    this.finishCardExit();
+    this.setToolbarHidden(true);
     const pointer = this.selectionSurface.classList.contains('pointer');
     this.selectionSurface.classList.add('has-result');
     this.selectionSurface.classList.toggle('has-warning', presentation.isWarning);
@@ -177,7 +224,7 @@ export class SnipperView {
     instruction.classList.toggle('compact', subtitle === this.i18n.t('cancelHint'));
   }
 
-  showCopied(passwordOnly: boolean): void {
+  showCopied(passwordOnly: boolean, closing: boolean): void {
     const action = passwordOnly ? 'copy-password' : 'copy';
     const button = this.resultCard?.querySelector<HTMLButtonElement>(`[data-action="${action}"]`);
     this.showToast(this.i18n.t('copiedToast'), Boolean(button));
@@ -185,6 +232,7 @@ export class SnipperView {
     const original = [...button.childNodes];
     button.style.minWidth = button.offsetWidth + 'px';
     button.replaceChildren(createIcon('check'));
+    if (closing) return;
     if (!passwordOnly) {
       const label = document.createElement('span');
       label.textContent = this.i18n.t('copiedLabel');
@@ -231,7 +279,7 @@ export class SnipperView {
   }
 
   focusSelectionSurface(): void {
-    this.selectionSurface.focus();
+    this.selectionSurface.focus({ preventScroll: true });
   }
 
   private cancelAnnouncement(): void {
@@ -240,6 +288,7 @@ export class SnipperView {
   }
 
   announceSelection(rect: SelectionRect): void {
+    this.selectionSurface.dataset.input = 'keyboard';
     this.cancelAnnouncement();
     this.announcementTimer = window.setTimeout(() => {
       const liveRegion = this.root?.querySelector<HTMLElement>('.selection-live');
@@ -252,8 +301,12 @@ export class SnipperView {
   }
 
   setBusy(busy: boolean): void {
-    if (busy) this.cancelAnnouncement();
-    this.selectionSurface.classList.remove('dragging');
+    if (busy) {
+      this.cancelAnnouncement();
+      this.setToolbarHidden(true);
+    }
+    const live = this.root?.querySelector('.selection-live');
+    if (live) live.textContent = busy ? this.i18n.t('scanningTitle') + ' ' + this.i18n.t('localProcessingHint') : '';
     this.selectionSurface.classList.toggle('is-busy', busy);
     this.resultCard?.setAttribute('aria-busy', String(busy));
   }
@@ -276,16 +329,28 @@ export class SnipperView {
     }
   }
 
-  unmount(): void {
+  unmount(dismiss = false): void {
+    this.finishDismissal();
+    this.finishCardExit();
+    if (dismiss && this.host) this.dismissal = fadeOut(this.selectionSurface);
+    if (this.dismissal && this.host) {
+      this.host.inert = true;
+      this.dismissal.onfinish = this.finishDismissal;
+      this.dismissal.oncancel = this.finishDismissal;
+      document.addEventListener('visibilitychange', this.finishDismissal, { once: true });
+    } else {
+      this.host?.remove();
+      this.host = null;
+    }
+    this.restoreCopy = null;
     this.clearFeedback();
     this.cancelAnnouncement();
     this.resize?.disconnect();
     this.resize = null;
-    window.removeEventListener('resize', this.placeCard);
+    window.removeEventListener('resize', this.alignViewport);
     this.rect = null;
     this.close = () => {};
-    this.host?.remove();
-    this.host = null;
+    this.toolbar = null;
     this.root = null;
     this.screenshot = null;
     this.selection = null;
@@ -294,6 +359,16 @@ export class SnipperView {
     this.returnFocus?.focus({ preventScroll: true });
     this.returnFocus = null;
   }
+
+  private readonly finishDismissal = (): void => {
+    if (!this.dismissal) return;
+    document.removeEventListener('visibilitychange', this.finishDismissal);
+    this.dismissal.onfinish = this.dismissal.oncancel = null;
+    this.dismissal.cancel();
+    this.dismissal = undefined;
+    this.host?.remove();
+    this.host = null;
+  };
 
   private installStyles(): void {
     if (!this.root) return;
@@ -315,9 +390,14 @@ export class SnipperView {
   private createLayout(): DocumentFragment {
     sharedLayoutTemplate ??= document.createElement('template');
     if (!sharedLayoutTemplate.innerHTML) sharedLayoutTemplate.innerHTML = `
-      <main class="qr-snip-app" role="application" tabindex="-1">
+      <main class="qr-snip-app preparing" role="application" tabindex="-1">
         <img class="snapshot" alt="" draggable="false">
-        <div class="scrim"></div>
+        <div class="scrim">
+          <div class="selection" role="region" aria-hidden="true">
+            <span class="corner tl"></span><span class="corner tr"></span>
+            <span class="corner bl"></span><span class="corner br"></span>
+          </div>
+        </div>
         <header class="top-bar">
           <span class="instruction" aria-live="polite">
             <strong></strong><span></span>
@@ -325,10 +405,6 @@ export class SnipperView {
           <span data-component="keyboard"></span>
           <span data-component="close"></span>
         </header>
-        <div class="selection" role="region" aria-hidden="true">
-          <span class="corner tl"></span><span class="corner tr"></span>
-          <span class="corner bl"></span><span class="corner br"></span>
-        </div>
         <div class="selection-live visually-hidden" aria-live="polite" aria-atomic="true"></div>
         <section class="result-card" tabindex="-1" role="dialog" aria-modal="true" aria-labelledby="qr-result-title" hidden></section>
         <div class="toast" role="status" aria-live="polite"></div>
@@ -338,8 +414,6 @@ export class SnipperView {
     const app = fragment.querySelector<HTMLElement>('.qr-snip-app')!;
     app.dir = this.i18n.direction;
     app.setAttribute('aria-label', t('applicationLabel'));
-    fragment.querySelector<HTMLElement>('.instruction strong')!.textContent = t('preparingTitle');
-    fragment.querySelector<HTMLElement>('.instruction span')!.textContent = t('extensionName');
     fragment.querySelector<HTMLElement>('.selection')!.setAttribute('aria-label', t('selectionLabel'));
     const keyboardButton = createIconButton(t('keyboardSelectionAction'), 'keyboard', 'keyboard');
     keyboardButton.className = 'keyboard-action';
@@ -358,11 +432,31 @@ export class SnipperView {
     return fragment;
   }
 
-  private readonly onTab = (event: KeyboardEvent): void => {
+  private canScroll(target: EventTarget | null): boolean {
+    if (!(target instanceof Element) || !this.resultCard?.contains(target)) return false;
+    const value = target.closest('.result-value');
+    return Boolean(value && value.scrollHeight > value.clientHeight)
+      || this.resultCard.scrollHeight > this.resultCard.clientHeight;
+  }
+
+  private readonly onWheel = (event: WheelEvent): void => {
+    if (event.ctrlKey) return;
+    event.stopPropagation();
+    if (!this.canScroll(event.target)) event.preventDefault();
+  };
+
+  private readonly onSurfaceKey = (event: KeyboardEvent): void => {
+    if ([' ', 'PageUp', 'PageDown', 'Home', 'End', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(event.key)) {
+      if (event.metaKey || event.ctrlKey || event.altKey) return;
+      if (event.key === ' ' && event.target instanceof Element && event.target.closest('button, summary')) return;
+      event.stopPropagation();
+      if (!this.canScroll(event.target)) event.preventDefault();
+      return;
+    }
     if (event.key !== 'Tab' || !this.resultCard) return;
-    const surface = this.resultCard.hidden ? this.selectionSurface : this.resultCard;
+    const surface = this.resultCard.hidden || this.resultCard.inert ? this.selectionSurface : this.resultCard;
     const controls = [...surface.querySelectorAll<HTMLElement>('button:not(:disabled), summary, [tabindex="0"]')]
-      .filter((item) => item.getClientRects().length > 0);
+      .filter((item) => !item.closest('[inert]') && item.getClientRects().length > 0);
     if (controls.length === 0) {
       event.preventDefault();
       return;

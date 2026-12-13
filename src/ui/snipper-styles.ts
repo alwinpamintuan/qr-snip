@@ -16,19 +16,20 @@ export const SNIPPER_STYLES = `
   * { box-sizing: border-box; }
   [hidden] { display: none !important; }
   .qr-snip-app {
-    position: fixed; inset: 0; overflow: hidden; cursor: crosshair; touch-action: none;
+    position: absolute; overflow: hidden; cursor: crosshair; touch-action: none;
     font: 14px/1.45 var(--qr-typography-font-family); color: var(--ink);
-    user-select: none; outline: 0; isolation: isolate;
+    user-select: none; outline: 0; isolation: isolate; overscroll-behavior: contain;
   }
-  .snapshot, .scrim { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
-  .scrim { background: #0004; }
-  .dragging .scrim { background: #0006; }
+  .preparing { visibility: hidden; }
+  .snapshot, .scrim { position: absolute; inset: 0; pointer-events: none; }
+  .snapshot { width: 100%; height: 100%; max-width: none; }
+  .scrim { --shade: #0005; overflow: clip; }
+  .scrim:not(:has(.visible)) { background: var(--shade); }
+  .scrim .selection.visible { box-shadow: 0 0 0 1px #fff9, 0 0 0 100vmax var(--shade); }
   .has-result { cursor: default; touch-action: auto; }
-  .has-result .scrim { backdrop-filter: blur(4px); background: light-dark(#0003, #0006); }
   .has-warning { --accent: var(--qr-warning); --frame: #f5bd72; }
   .selection {
-    display: none; position: absolute; pointer-events: none; background-repeat: no-repeat;
-    background-size: 100vw 100vh; box-shadow: 0 0 0 1px #fff9; border-radius: 5px;
+    display: none; position: absolute; pointer-events: none; border-radius: 5px;
   }
   .selection.visible { display: block; }
   .has-result .selection { box-shadow: 0 2px 10px #0002; }
@@ -67,10 +68,8 @@ export const SNIPPER_STYLES = `
   }
   .top-bar { top: 18px; z-index: 1; }
   .toolbar-below .top-bar { top: auto; bottom: 18px; }
-  .dragging .top-bar, .is-busy .top-bar { pointer-events: none; }
-  .dragging .top-bar, .has-result .top-bar, .is-busy button { display: none; }
-  .is-busy .top-bar { animation: show-progress 0s .16s backwards; padding: 9px 16px; }
-  @keyframes show-progress { from { opacity: 0; } }
+  .top-bar[inert] { pointer-events: none; opacity: 0; }
+  .preparing :is(.scrim, .top-bar) { opacity: 0; }
   .instruction { padding-block: 4px; margin-inline-end: 6px; }
   .instruction strong { font-weight: 600; }
   .instruction span { display: block; font-size: 13px; color: var(--muted); }
@@ -112,11 +111,20 @@ export const SNIPPER_STYLES = `
     overflow-wrap: anywhere; touch-action: auto; user-select: text; outline: none;
   }
   @media (prefers-reduced-motion: no-preference) {
-    .pointer .result-card { animation: qr-result-in var(--qr-enter) var(--qr-ease); }
-    [data-input] :is(button, summary, [aria-expanded] svg, summary svg) {
-      transition: transform var(--qr-fast) var(--qr-ease), opacity var(--qr-fast);
+    .qr-snip-app:not([data-input=keyboard]) .scrim { transition: opacity var(--qr-reveal) var(--qr-ease); }
+    .qr-snip-app:not([data-input=keyboard]) .top-bar {
+      transition: opacity var(--qr-reveal) var(--qr-ease), translate var(--qr-reveal) var(--qr-ease);
     }
-    [data-input] button:active { transform: scale(.97); }
+    .preparing .top-bar, [data-input=pointer] .top-bar[inert] { translate: 0 -4px; }
+    @starting-style {
+      .scrim, .top-bar { opacity: 0; }
+      .top-bar { translate: 0 -4px; }
+    }
+    .pointer .result-card { animation: qr-result-in var(--qr-enter) var(--qr-ease); }
+    [data-input=pointer] :is(button, summary, [aria-expanded] svg, summary svg) {
+      transition: transform var(--qr-fast) var(--qr-ease), opacity var(--qr-fast) var(--qr-ease);
+    }
+    [data-input=pointer] button:active { transform: scale(.97); transition-duration: var(--qr-exit); }
   }
   @keyframes qr-result-in { from { opacity: 0; transform: scale(.97); } }
   .icon-button[data-action=dismiss] { position: absolute; inset-inline-end: 10px; top: 10px; }
@@ -146,6 +154,7 @@ export const SNIPPER_STYLES = `
   }
   .warning-summary { margin: 12px 0 0; text-wrap: balance; }
   .result-card:has(.address-row [aria-expanded=true]) .warning-summary { display: none; }
+  .review-panel { display: flow-root; overflow: clip; }
   .security-review { font-size: 14px; margin-top: 12px; }
   .risk-list { padding-inline-start: 19px; margin: 10px 0; }
   li { margin: 5px 0; }
@@ -200,6 +209,7 @@ export const SNIPPER_STYLES = `
   @media(prefers-reduced-motion: reduce) {
     *, *::after { animation-iteration-count: 1 !important; animation-duration: .001s !important; transition: none !important; }
     button:active { transform: none; }
+    .is-busy .selection::after { animation: none; opacity: 1; }
   }
   @media(prefers-contrast: more), (forced-colors: active) {
     .result-card, .top-bar, .toast { background: var(--qr-surface); border: 2px solid currentColor; }

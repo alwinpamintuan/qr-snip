@@ -87,6 +87,8 @@ Every fixture requires deterministic generation inputs or a documented redistrib
 - Switch tabs, reload, navigate, or close the tab during startup and decoding; verify clean recovery with no stale UI.
 - Exercise ordinary HTTPS, each suspicious-link warning, email, phone, text, oversized text, and dangerous protocols.
 - Confirm no result opens until an explicit action and that warned destinations say **Open anyway**.
+- Check successful Copy and Open dismiss the scanner by default. Check failure and cancelled confirmation leave the result accessible. Test both **Stay open** choices and **Scan again** after copying.
+- With scrollbars visible, compare a page landmark across activation, drag and dismissal. Wheel and page keys must leave the page in place while long results remain scrollable.
 
 ## Accessibility checks
 

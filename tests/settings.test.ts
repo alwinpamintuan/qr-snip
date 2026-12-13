@@ -3,6 +3,15 @@ import { loadSettings, resetSettings, saveSettings, SETTINGS_STORAGE_KEY } from 
 import { DEFAULT_SETTINGS, migrateSettings } from '../src/core/settings';
 
 describe('versioned settings', () => {
+  it('closes on success by default and carries over the previous rescan preference', () => {
+    expect(DEFAULT_SETTINGS).toMatchObject({ afterCopy: 'close', afterOpen: 'close' });
+    expect(migrateSettings({ version: 2, afterCopy: 'stay' })).toEqual(DEFAULT_SETTINGS);
+    expect(migrateSettings({ version: 2, afterCopy: 'scan' }).afterCopy).toBe('scan');
+    const saved = { ...DEFAULT_SETTINGS, afterCopy: 'stay', afterOpen: 'stay' };
+    expect(migrateSettings(saved)).toEqual(saved);
+    expect(migrateSettings({ ...saved, afterOpen: 'scan' }).afterOpen).toBe('close');
+  });
+
   it('retires Spectrum without changing other preferences or selected solid accents', () => {
     const saved = { ...DEFAULT_SETTINGS, theme: 'dark', afterCopy: 'scan', confirmOpen: true };
     expect(migrateSettings({ ...saved, accent: 'spectrum' })).toEqual({ ...saved, accent: 'graphite' });
@@ -41,7 +50,7 @@ describe('versioned settings', () => {
       get: vi.fn(async () => ({ ...data })),
       set: vi.fn(async (items: Record<string, unknown>) => { Object.assign(data, items); }),
     };
-    expect(await loadSettings(storage)).toMatchObject({ version: 2, theme: 'dark' });
+    expect(await loadSettings(storage)).toMatchObject({ version: 3, theme: 'dark' });
     expect(storage.set).toHaveBeenCalledTimes(1);
     await saveSettings(storage, { ...DEFAULT_SETTINGS, afterCopy: 'close' });
     expect(data[SETTINGS_STORAGE_KEY]).toMatchObject({ afterCopy: 'close' });

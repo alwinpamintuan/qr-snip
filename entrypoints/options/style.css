@@ -87,14 +87,14 @@ p { margin-block: 12px; font-size: 14px; line-height: 1.5; color: var(--qr-on-su
   #intro button:hover { opacity: .9; }
 }
 @media (prefers-reduced-motion: no-preference) {
-  :root[data-input] input[type=checkbox]::before { transition: transform var(--qr-enter) var(--qr-ease); }
-  :root[data-input] .themes::before, :root[data-input] summary svg {
+  :root[data-input=pointer] input[type=checkbox]::before { transition: transform var(--qr-enter) var(--qr-ease); }
+  :root[data-input=pointer] .themes::before, :root[data-input=pointer] summary svg {
     transition: transform var(--qr-enter) var(--qr-ease);
   }
-  :root[data-input] :is(.accents svg, button, [role=status]) {
-    transition: transform var(--qr-fast) var(--qr-ease), opacity var(--qr-fast);
+  :root[data-input=pointer] :is(.accents svg, button, [role=status]) {
+    transition: transform var(--qr-fast) var(--qr-ease), opacity var(--qr-fast) var(--qr-ease);
   }
-  :root[data-input] button:active { transform: scale(.97); }
+  :root[data-input=pointer] button:active { transform: scale(.97); transition-duration: var(--qr-exit); }
 }
 @media(min-width: 821px) {
   .preview { position: sticky; top: 24px; }

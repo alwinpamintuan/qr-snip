@@ -59,7 +59,8 @@ function render(settings: Settings) {
     const value = settings[input.name as keyof Settings];
     input.checked = input.type === 'radio' ? value === input.value : value === true;
   }
-  form.querySelector('select')!.value = settings.afterCopy;
+  form.querySelector<HTMLSelectElement>('[name="afterCopy"]')!.value = settings.afterCopy;
+  form.querySelector<HTMLSelectElement>('[name="afterOpen"]')!.value = settings.afterOpen;
   preview(settings);
 }
 
@@ -95,6 +96,7 @@ async function initialize() {
     const values = new FormData(form);
     update(migrateSettings({
       ...Object.fromEntries(values),
+      version: DEFAULT_SETTINGS.version,
       showDetails: values.has('showDetails'),
       confirmOpen: values.has('confirmOpen'),
       decoderDiagnostics: values.has('decoderDiagnostics'),

@@ -4,6 +4,17 @@ Notable changes to QR Snip are documented here. The project follows [Semantic Ve
 
 ## [Unreleased]
 
+## [0.3.2] - 2026-12-13
+
+### Fixed
+
+- Keep the captured page aligned on sites that reserve space for scrollbars. Prevent scrolling behind the scanner.
+
+### Changed
+
+- Smooth the transition into selection, show progress inside the frame and keep the page steady through results and retry.
+- Close the scanner after a successful copy or open by default. Settings let you keep either result open. Upgrading resets the previous **Stay open** copy default to **Close** and preserves **Scan again**.
+
 ## [0.3.1] - 2026-12-13
 
 ### Changed
@@ -106,7 +117,8 @@ Notable changes to QR Snip are documented here. The project follows [Semantic Ve
 - Screenshots and payloads remain in memory and are not uploaded or persisted
 - Generated manifests are checked for least-privilege permissions and exposed runtime surfaces
 
-[Unreleased]: https://github.com/alwinpamintuan/qr-snip/compare/v0.3.1...HEAD
+[Unreleased]: https://github.com/alwinpamintuan/qr-snip/compare/v0.3.2...HEAD
+[0.3.2]: https://github.com/alwinpamintuan/qr-snip/releases/tag/v0.3.2
 [0.3.1]: https://github.com/alwinpamintuan/qr-snip/releases/tag/v0.3.1
 [0.2.4]: https://github.com/alwinpamintuan/qr-snip/releases/tag/v0.2.4
 [0.2.3]: https://github.com/alwinpamintuan/qr-snip/releases/tag/v0.2.3

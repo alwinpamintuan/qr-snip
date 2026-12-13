@@ -1,6 +1,6 @@
 import { createActionButton, createIconButton } from './components';
 import { createIcon, type IconName } from './icons';
-import { reveal } from './motion';
+import { resizeDisclosure, reveal } from './motion';
 import type { Translator } from '../i18n/messages';
 
 export type ResultAction = Readonly<{
@@ -99,13 +99,16 @@ export function renderResult(card: HTMLElement, result: ResultPresentation, t: T
     card.append(disclosure);
   } else if (result.value) card.append(row);
   if (hostname) {
+    const panel = element('div', 'review-panel');
     const details = element('div', 'security-review');
     details.id = 'qr-details';
     details.hidden = !result.expanded;
     const toggle = createActionButton(review ? result.subtitle : t('detailsAction'), 'text', () => {
-      details.hidden = !details.hidden;
+      resizeDisclosure(panel, () => {
+        details.hidden = !details.hidden;
+        toggle.setAttribute('aria-expanded', String(!details.hidden));
+      });
       if (!details.hidden) reveal(details);
-      toggle.setAttribute('aria-expanded', String(!details.hidden));
     });
     toggle.append(createIcon('down'));
     toggle.setAttribute('aria-expanded', String(!details.hidden));
@@ -115,7 +118,7 @@ export function renderResult(card: HTMLElement, result: ResultPresentation, t: T
     if (review) {
       const message = element('p', 'warning-summary', review.summary);
       message.id = 'risk-summary';
-      card.append(message);
+      panel.append(message);
       if (hostname.ascii !== hostname.unicode) {
         const unicode = element('bdi', 'unicode-host', hostname.unicode);
         details.append(unicode);
@@ -145,7 +148,8 @@ export function renderResult(card: HTMLElement, result: ResultPresentation, t: T
       }
       details.append(element('p', 'disclaimer', t('inspectHint')));
     }
-    card.append(details);
+    panel.append(details);
+    card.append(panel);
   }
   if (diagnostics) {
     const figure = element('figure', 'decoder-diagnostics');

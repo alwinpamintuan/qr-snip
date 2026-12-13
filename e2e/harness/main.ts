@@ -104,7 +104,8 @@ application.start(createScreenshot(), {
   ...DEFAULT_SETTINGS,
   showDetails: query.has('expanded'),
   confirmOpen: query.has('confirm'),
-  afterCopy: query.has('rescan') ? 'scan' : 'stay',
+  afterCopy: query.has('rescan') ? 'scan' : query.has('stay') ? 'stay' : DEFAULT_SETTINGS.afterCopy,
+  afterOpen: query.has('keepOpen') ? 'stay' : DEFAULT_SETTINGS.afterOpen,
   decoderDiagnostics: query.get('diagnostics') === '1',
 });
 state.textContent = 'Harness ready';

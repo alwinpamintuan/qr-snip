@@ -10,7 +10,9 @@ The scanner and settings preview share `src/ui/result-card.ts`, `src/ui/snipper-
 - Give structured codes a type heading, labeled fields and a disclosure for the scanned value. Confirm successful copies on the originating control when the result stays open.
 - Graphite uses white selection corners with a dark edge and a solid, high-contrast primary action. Keep surfaces neutral. Optional blue, violet, mint and peach accents apply to the frame and primary action. Offer system, light and dark themes.
 - Pair amber with a warning icon and explanation. Mask embedded credentials. Make Close the filled action and keep Open anyway secondary.
-- Use visible keyboard focus and high-contrast boundaries. Keep selection geometry, keyboard results and dismissal immediate. Delay the scan indicator by 160 ms. Pointer results enter from the selected region over 160 ms. Use 120 ms for pointer feedback on disclosures and confirmation, and 160 ms for switches. Respect reduced motion. Keyboard actions and selection geometry update immediately.
+- Keep the capture aligned to the viewport, including scrollbar gutters. Use a single image and a steady shade around the selection. Reveal the shade and toolbar over 125 ms once the image is decoded.
+- Show progress inside the selection after 160 ms. Pointer results enter from the selection over 160 ms. Use 120 ms for control feedback and 100 ms for dismissal. A new drag can interrupt the return to selection.
+- Preserve visible focus and high-contrast boundaries. Keep pointer geometry, keyboard actions and Escape immediate. Use a static progress indicator for reduced motion.
 
 ## First run and preferences
 
