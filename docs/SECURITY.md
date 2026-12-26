@@ -11,7 +11,7 @@ The default behavior is deliberately preview-first:
 3. It never navigates automatically.
 4. The user must explicitly choose Open.
 5. Links with suspicious signals show a warning summary and expandable findings in the first preview and use an explicit “Open anyway” action.
-6. The background validates the protocol again before creating a tab.
+6. The background checks the sender and validates the destination again before creating a tab.
 
 ## Current controls
 
@@ -36,7 +36,9 @@ Only these protocols can be handed to the browser:
 - `mailto:`
 - `tel:`
 
-`javascript:`, `data:`, `file:`, browser-internal schemes, extension schemes, and malformed values remain plain text. The allow list is enforced independently in result interpretation and again in the background message handler. Structured Wi-Fi, vCard, calendar, and geo interpreters are pure transformations: they add local summaries but never connect, import, download, or navigate. Wi-Fi passwords remain masked until an explicit reveal action and can be copied independently without storage or network access.
+The [destination parser](../src/core/result.ts) requires explicit `http://` or `https://` web addresses. Navigation candidates with internal control characters or bidirectional formatting controls stay copy-only. A plain email address or a phone number with at least seven digits can become an explicit mail or telephone link during interpretation. The background requires an explicit allowed scheme and runs the parser again. Other schemes such as `javascript:`, `data:` and `file:` remain plain text.
+
+Wi-Fi, vCard, calendar and geo interpreters produce local summaries. They never connect, import, download or navigate. Recognized Wi-Fi password fields remain masked until the user chooses to reveal them. The user can copy the password independently. The [privacy guide](../PRIVACY.md) describes how explicit actions transfer data to other apps.
 
 ### Suspicious-link confirmation
 
@@ -46,7 +48,7 @@ HTTP(S) links are assessed for understandable, deterministic warning signals:
 - embedded username/password fields;
 - punycode/internationalized domain encoding;
 - direct IP-address destinations;
-- localhost, `.local`, loopback, link-local, and RFC 1918-style private IPv4 destinations; and
+- localhost and its subdomains, `.local`, loopback, link-local, private IPv4, IPv4-mapped IPv6 and unique local IPv6 destinations, and
 - explicit non-default ports.
 
 These heuristics do not claim to detect phishing. They add understandable context around common ambiguity and local-network risks. A warned destination immediately shows the hostname, a masked address, a summary of the main concerns and an explicit **Open anyway** action. Expand the findings for the full list and any differing normalized destination. Copy and Open preserve embedded credentials.
@@ -64,7 +66,8 @@ These heuristics do not claim to detect phishing. They add understandable contex
 | Host page interferes with overlay | Incorrect selection or spoofing | Isolated content world, closed Shadow Root, frozen captured image, maximum z-index | Browser/page accessibility layers may still conflict; test hostile CSS/DOM mutation fixtures. |
 | Screenshot contains sensitive data | Privacy exposure | In-memory only; no logs/storage/network; explicit activation; bounded crop; diagnostic preview is opt-in | Other extensions or a compromised browser are outside this boundary. Continue profiling data lifetime and heap cleanup. |
 | Oversized 4K/high-DPI image causes memory pressure | Tab instability | Visible viewport only; selected-crop canvas; 4,096-dimension and 4,000,000-pixel decode limits; worker cancellation | The full captured PNG remains in memory while the overlay is open. Profile representative high-DPI screens before each major release. |
-| Message spoofing by another extension/page | Unauthorized navigation | WebExtension runtime messaging is isolated; message shape and protocol are checked | If external messaging is ever added, authenticate sender and keep it disabled by default. |
+| Message spoofing by another extension/page | Unauthorized navigation | Check the extension ID, tab, top frame, message shape and destination before opening. | External messaging remains disabled. |
+| Page change during startup | Stale frame | Check active status, window and URL on both sides of capture. Require a single-use invocation ID from the current document. | Browser tab checks and window capture are separate operations. They cannot detect every transient switch. |
 | Dependency compromise | Build/runtime compromise | Small runtime dependency set, frozen lockfile installs, production audit, pinned CI runtime, CycloneDX SBOM, and SHA-256 checksums with GitHub attestations where supported | Registry advisories and build-platform trust remain external dependencies; inspect lockfile and attestation changes. |
 | Clipboard fallback exposes a value | Sensitive payload exposure | Prefer Clipboard API; fallback textarea is appended inside the closed Shadow Root and immediately removed | Browser or accessibility tooling may still observe clipboard operations. Keep copying user-triggered and never copy automatically. |
 

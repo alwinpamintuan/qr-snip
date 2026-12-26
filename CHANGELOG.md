@@ -4,6 +4,18 @@ Notable changes to QR Snip are documented here. The project follows [Semantic Ve
 
 ## [Unreleased]
 
+### Fixed
+
+- Discard captures if the tab moves to another window, navigates or becomes inactive during startup. Ignore stale or repeated capture messages.
+- Keep keyboard selections visible when the viewport shrinks and recover from interrupted pointer drags.
+- Keep unsupported links and malformed contact destinations copy-only. Copy preserves surrounding whitespace.
+- Warn about more local destinations, including private IPv6 addresses. Avoid treating numeric subdomains as private addresses.
+- Mask Wi-Fi password fields even when an incomplete network record falls back to text.
+
+### Changed
+
+- Verify permissions and Firefox data collection declarations in both build folders and packaged browser ZIPs.
+
 ## [0.3.2] - 2026-12-13
 
 ### Fixed

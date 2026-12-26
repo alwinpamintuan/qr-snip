@@ -17,10 +17,10 @@ Firefox lint reports an Android compatibility warning because Android support fo
 | QR compatibility and negative corpus | `tests/fixture-corpus.test.ts` |
 | Payload normalization and protocol allow list | `tests/result.test.ts` |
 | Link warning heuristics | `tests/link-security.test.ts` |
-| Runtime message shape guards | `tests/messages.test.ts` |
+| Capture handshake, navigation races, sender and message checks | `tests/messages.test.ts`, `tests/background.test.ts` |
 | Typed locale registry and pseudo/RTL behavior | `tests/i18n.test.ts`, `scripts/assert-locales.mjs` |
 | Keyboard movement and resize semantics | `tests/selection.test.ts`, `tests/keyboard-selection.test.ts` |
-| Generated browser permissions and worker packaging | `scripts/assert-manifest.mjs` |
+| Built and archived permissions, worker packaging | `scripts/manifest-policy.mjs`, `scripts/assert-manifest.mjs`, `tests/manifest-policy.test.mjs` |
 | Bundle size budgets | `scripts/assert-bundle-budget.mjs` |
 | Settings defaults, validation, and migration | `tests/settings.test.ts` |
 | First-run education and options persistence | `e2e/tests/extension.spec.ts` |
@@ -31,6 +31,8 @@ Firefox lint reports an Android compatibility warning because Android support fo
 | Hostile and mutating page surfaces | `e2e/tests/fixture-gallery.spec.ts` |
 
 Add tests at the narrowest deterministic boundary. Browser behavior not represented faithfully by Vitest or the deterministic Playwright harness remains in the manual matrix.
+
+To refresh the README screenshot, run `pnpm check:full` and review `sample-scan.png` under `test-results/`. The Chromium extension test scans the bundled sample QR on the bundled preview background. Copy only that image to `docs/assets/sample-scan.png` after verifying the address and controls.
 
 ## Manual browser matrix
 

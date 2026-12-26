@@ -1,71 +1,74 @@
 # QR Snip
 
-[![CI](https://github.com/alwinpamintuan/qr-snip/actions/workflows/ci.yml/badge.svg)](https://github.com/alwinpamintuan/qr-snip/actions/workflows/ci.yml)
+[![CI](https://github.com/alwinpamintuan/qr-snip/actions/workflows/ci.yml/badge.svg)](https://github.com/alwinpamintuan/qr-snip/actions/workflows/ci.yml) · [Download builds](https://github.com/alwinpamintuan/qr-snip/releases) · [Privacy](PRIVACY.md) · [Get help](SUPPORT.md)
 
-Select a QR code in the visible part of a browser tab. QR Snip freezes the page, decodes the selection locally and lets you inspect the result before copying or opening it.
+**Scan a QR code already on your screen.** Click QR Snip, draw a box around the code and review what it contains. Decoding runs in your browser, even offline. You decide whether to copy the result or open a link.
+
+![QR Snip in Chromium showing the selected sample code, example.com address and Scan again, Copy and Open link controls](docs/assets/sample-scan.png)
 
 ## Install
 
-Download the browser ZIP and `SHA256SUMS.txt` from [Releases](https://github.com/alwinpamintuan/qr-snip/releases). These are unsigned development builds.
+Choose a build from [GitHub Releases](https://github.com/alwinpamintuan/qr-snip/releases). These are unsigned development builds. Download the browser ZIP and compare its SHA-256 hash with the matching line in `SHA256SUMS.txt` before installing.
 
-- **Brave, Chrome and Edge** — Extract the Chrome ZIP, open your browser’s extensions page, enable developer mode and choose **Load unpacked**. Select the folder containing `manifest.json`.
-- **Firefox 140+ on desktop** — Open `about:debugging#/runtime/this-firefox`, choose **Load Temporary Add-on** and select the Firefox ZIP. Temporary installations end when Firefox closes.
-
-## Scan
-
-1. Click the toolbar button or press **Ctrl+Shift+Q** (**Command+Shift+Q** on macOS). Settings shows the actual shortcut assigned by your browser.
-2. Drag around one complete code with a small margin. If the scan misses, select again on the frozen frame.
-3. Review the hostname and expand **Details** or the warning findings. Choose **Copy**, **Open** or **Scan again**. Escape closes the scanner.
-
-Prefer the keyboard? Press **K**, move with the arrows, hold **Shift** to resize or **Alt** for larger steps, then press **Enter** to scan. Pressing the toolbar shortcut again preserves the current selection or result.
-
-The scanner closes after a successful copy or open. If either action fails, the result stays available. In Settings, choose **Stay open** for either action or **Scan again** after copying. You can also preview a theme or accent, expand details by default and require confirmation before opening. Advanced diagnostics show the local crop, dimensions and elapsed time.
-
-## Privacy and link review
-
-Only preferences are stored. The extension uses `activeTab` and `scripting` after activation and `storage` for preferences. Screenshots and decoded values stay in memory. QR Snip performs no remote lookups and keeps no scan history.
-
-HTTP, credentials, internationalized domains, IP addresses, local networks and unusual ports trigger warnings. A link without warnings can still be unsafe.
-
-| Content | Available actions |
+| Browser | Steps |
 | --- | --- |
-| Web links | Review the hostname and findings, copy or open |
-| Email and phone | Copy or hand off to the configured app |
-| Wi-Fi | Inspect network information, reveal or copy the password, or copy the payload |
-| Contacts, events, locations, text and unsupported protocols | Review and copy |
+| Chrome, Edge or Brave | Extract the ZIP ending in `-chrome-mv3.zip`. Open `chrome://extensions`, `edge://extensions` or `brave://extensions`. Enable **Developer mode**, choose **Load unpacked** and select the folder containing `manifest.json`. Pin QR Snip to the toolbar. |
+| Firefox 140+ on desktop | Open `about:debugging#/runtime/this-firefox`, choose **Load Temporary Add-on** and select the ZIP ending in `-firefox-mv3.zip`. Firefox removes temporary add-ons when it closes. |
 
-**Copy includes the full value**, even if shortened or masked in the preview. Opening a link preserves its embedded credentials.
+## Try a scan
 
-## Compatibility
+1. **Freeze the tab.** Click the toolbar icon or press **Ctrl+Shift+Q** (**Command+Shift+Q** on macOS). If the shortcut is unavailable, check the assignment in QR Snip Settings.
+2. **Select one code.** Try the code in the screenshot above. Drag around the entire square with a little space on each side. If the scan misses, draw a new box on the same frame.
+3. **Review the result.** The sample should show `example.com`. Expand **Details** to inspect the destination. Choose **Copy**, **Open link** or **Scan again**. Press **Esc** to dismiss.
 
-| Compatibility | QR design or condition |
+Keyboard only? Press **K** after activation. Use the arrows to move the box, **Shift + arrows** to resize and **Alt + arrows** for larger steps. Press **Enter** to scan.
+
+Activating again keeps your selection or result. To capture a new frame, close the scanner first. A successful copy or open closes it by default. In Settings, choose **Stay open** for either action or **Scan again** after copying. You can also change the theme, expand details by default, require confirmation or enable local crop diagnostics.
+
+## What can I scan?
+
+| Contents | What you can do |
 | --- | --- |
-| **Tested** | Standard square modules; normal and inverted colors; representative high-contrast brand colors; 90° rotation; moderate resampling, blur, and partial occlusion; QR versions 1, 5, 10, 20, and 40; error correction L, M, Q, and H; 1080p, 1440p, 4K, and high-DPI screen composites |
-| **Best effort** | Rounded, dotted, connected, or gapped modules; gradients and multicolor designs; transparent backgrounds; small centered logos; decorated finder eyes; perspective or skew; stronger compression; QR codes in paused video |
-| **Not supported** | Micro QR, rMQR, Data Matrix, Aztec, PDF417, and 1D barcodes; reliably choosing among multiple codes in one selection; severely cropped symbols; missing finder patterns; decoration that exceeds error-correction capacity; very low-contrast or extremely small codes |
+| HTTP or HTTPS link | Inspect the hostname, address and warnings. Copy or open the link. |
+| Email address or phone number | Copy it or hand it to a configured app. |
+| Wi-Fi credentials | Inspect the network, reveal or copy the password, or copy the whole value. |
+| Contact, calendar event or location | Read a summary and copy the original data. |
+| Text or unsupported protocol | Review and copy the text. |
 
-See the [fixture corpus](tests/fixtures/qr/manifest.json) for tested examples. Zoom in for small codes and pause video on a sharp frame. Browser settings pages and extension stores often block capture. Protected video can appear blank.
+**Check the hostname before opening.** QR Snip flags HTTP, embedded credentials, internationalized domains, IP addresses, local network destinations and unusual ports. A link can still be unsafe without warnings. **Copy** includes the full value, even when the preview is shortened or masked. Opening a link preserves embedded credentials.
 
-## Development
+## What stays on my device?
 
-Use Node.js from [`.node-version`](.node-version) and pnpm from [`package.json`](package.json).
+QR Snip captures the **whole visible tab** after you activate it. It tries the selected area first and can retry with a small margin. It keeps the frame in memory for rescans, saves only preferences and makes no remote lookups. Copying hands data to your clipboard. Opening a destination hands it to the browser or another app.
+
+The only permissions are `activeTab` for temporary access, `scripting` for the on-demand overlay and `storage` for settings. Read the [privacy guide](PRIVACY.md) and [security model](docs/SECURITY.md).
+
+## When a scan misses
+
+- Zoom in on small codes. Pause video on a sharp frame. Keep other codes outside the box.
+- Browser settings and extension stores can block capture. Hover over the toolbar warning for guidance. Protected video can appear blank.
+- **Tested** designs include square modules, inverted and high-contrast colors, 90° rotation, blur, resampling and partial occlusion. The [fixture corpus](tests/fixtures/qr/manifest.json) covers QR versions 1, 5, 10, 20 and 40, all four error correction levels and screen composites up to 4K.
+- **Best effort** includes logos, gradients, rounded or dotted modules, transparency, skew and heavy compression. **Unsupported** formats include Micro QR, rMQR, Data Matrix, Aztec, PDF417 and linear barcodes.
+
+## Build from source
+
+Use the Node.js version in [`.node-version`](.node-version) and pnpm version in [`package.json`](package.json).
 
 ```sh
 pnpm install --frozen-lockfile
-pnpm exec playwright install chromium firefox
-pnpm dev
+pnpm build:all
 ```
 
-| Command | Purpose |
-| --- | --- |
-| `pnpm dev:firefox` | Start Firefox development |
-| `pnpm check` | Check types, units and locales |
-| `pnpm check:full` | Add decoder fixtures, both builds, permissions, bundle limits, Firefox lint and browser tests |
-| `pnpm build:all` | Build `.output/chrome-mv3` and `.output/firefox-mv3` |
-| `pnpm release:verify` | Run the full suite, audit production dependencies and inspect generated releases |
+Load `.output/chrome-mv3/` unpacked or select `.output/firefox-mv3/manifest.json` as a temporary add-on. For live development, run `pnpm dev` or `pnpm dev:firefox`.
 
-## Project guides
+```sh
+pnpm check
+pnpm exec playwright install chromium firefox
+pnpm check:full
+```
 
-- [Scanner behavior](docs/PRODUCT_SPEC.md) · [Design system](docs/DESIGN_SYSTEM.md) · [Architecture](docs/ARCHITECTURE.md) · [Security model](docs/SECURITY.md)
-- [Contributing](CONTRIBUTING.md) · [Testing](docs/QA.md) · [Releases](docs/MAINTAINING.md) · [Changelog](CHANGELOG.md) · [Roadmap](docs/ROADMAP.md)
-- [Support](SUPPORT.md) · [Report a vulnerability privately](.github/SECURITY.md) · [Code of conduct](CODE_OF_CONDUCT.md) · [MIT license](LICENSE)
+The full suite checks types, units, locales, QR fixtures, both production builds, permissions, bundle sizes, Firefox lint and browser flows. Playwright loads the extension in Chromium and runs the scanner harness in both engines.
+
+- [Contributing](CONTRIBUTING.md) · [Agent instructions](AGENTS.md) · [Testing](docs/QA.md) · [Release process](docs/MAINTAINING.md)
+- [Scanner behavior](docs/PRODUCT_SPEC.md) · [Architecture](docs/ARCHITECTURE.md) · [Design system](docs/DESIGN_SYSTEM.md) · [Roadmap](docs/ROADMAP.md)
+- [Changelog](CHANGELOG.md) · [Report a vulnerability privately](.github/SECURITY.md) · [Code of conduct](CODE_OF_CONDUCT.md) · [MIT license](LICENSE)

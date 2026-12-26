@@ -124,7 +124,7 @@ The following behaviors are prohibited unless the product and threat model are i
 - rendering decoded HTML, SVG, Markdown, scripts, or data URLs as active content;
 - persisting screenshots or scan history by default.
 
-If permissions change intentionally, update `scripts/assert-manifest.mjs`, the README, architecture, security model, QA plan, and store disclosures together.
+If permissions change intentionally, update `scripts/manifest-policy.mjs`, its regression tests, the README, [privacy guide](PRIVACY.md), architecture, security model, QA plan and store disclosures together.
 
 ## Browser testing
 
