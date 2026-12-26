@@ -9,6 +9,7 @@ export type StartCaptureMessage = {
 
 export type ProbeContentMessage = {
   type: 'PROBE_CONTENT';
+  invocationId: string;
 };
 
 export type OpenResultMessage = {
@@ -16,19 +17,23 @@ export type OpenResultMessage = {
   url: string;
 };
 
-export function isProbeContentMessage(value: unknown): value is ProbeContentMessage {
+function hasInvocationId(value: unknown): value is { invocationId: string } {
   if (typeof value !== 'object' || value === null) return false;
-  return (value as Partial<ProbeContentMessage>).type === 'PROBE_CONTENT';
+  const id = (value as Partial<ProbeContentMessage>).invocationId;
+  return typeof id === 'string' && id.length > 0;
+}
+
+export function isProbeContentMessage(value: unknown): value is ProbeContentMessage {
+  return hasInvocationId(value) && (value as Partial<ProbeContentMessage>).type === 'PROBE_CONTENT';
 }
 
 export function isStartCaptureMessage(value: unknown): value is StartCaptureMessage {
-  if (typeof value !== 'object' || value === null) return false;
+  if (!hasInvocationId(value)) return false;
   const message = value as Partial<StartCaptureMessage>;
   return message.type === 'START_CAPTURE'
-    && typeof message.invocationId === 'string'
-    && message.invocationId.length > 0
     && typeof message.screenshotUrl === 'string'
-    && message.screenshotUrl.startsWith('data:image/')
+    && message.screenshotUrl.startsWith('data:image/png;base64,')
+    && message.screenshotUrl.length > 'data:image/png;base64,'.length
     && isSettings(message.settings);
 }
 

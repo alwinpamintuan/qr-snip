@@ -19,6 +19,18 @@ export class KeyboardSelection {
 
   start(bounds: SelectionBounds, previous?: SelectionRect): void {
     this.selection = previous ?? centeredSelection(bounds);
+    this.fit(bounds);
+  }
+
+  fit(bounds: SelectionBounds): void {
+    if (!this.selection) return;
+    const width = Math.min(this.selection.width, bounds.width);
+    const height = Math.min(this.selection.height, bounds.height);
+    this.selection = {
+      width, height,
+      x: Math.min(this.selection.x, bounds.width - width),
+      y: Math.min(this.selection.y, bounds.height - height),
+    };
     this.callbacks.onChange(this.selection);
   }
 

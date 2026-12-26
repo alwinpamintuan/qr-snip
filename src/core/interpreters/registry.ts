@@ -1,6 +1,5 @@
-import { MAX_PAYLOAD_LENGTH, normalizePayload, payloadHasUnsafeControls } from '../result';
+import { MAX_PAYLOAD_LENGTH, normalizePayload, parseDestination, payloadHasUnsafeControls } from '../result';
 import type { InterpretedResult, ResultInterpreter } from './contract';
-import { emailInterpreter, phoneInterpreter, textInterpreter, urlInterpreter } from './generic';
 import { calendarInterpreter, geoInterpreter, vcardInterpreter, wifiInterpreter } from './structured';
 
 export const RESULT_INTERPRETERS: readonly ResultInterpreter[] = Object.freeze([
@@ -8,17 +7,16 @@ export const RESULT_INTERPRETERS: readonly ResultInterpreter[] = Object.freeze([
   vcardInterpreter,
   calendarInterpreter,
   geoInterpreter,
-  urlInterpreter,
-  emailInterpreter,
-  phoneInterpreter,
-  textInterpreter,
+  { id: 'destination', interpret: parseDestination },
 ]);
 
-export function interpretResult(rawPayload: string, registry = RESULT_INTERPRETERS): InterpretedResult {
-  const payload = normalizePayload(rawPayload);
-  if (payload.length > MAX_PAYLOAD_LENGTH || payloadHasUnsafeControls(payload)) {
-    return textInterpreter.present(payload);
+export function interpretResult(value: string, registry = RESULT_INTERPRETERS): InterpretedResult {
+  if (value.length <= MAX_PAYLOAD_LENGTH && !payloadHasUnsafeControls(value)) {
+    const payload = normalizePayload(value);
+    for (const interpreter of registry) {
+      const result = interpreter.interpret(payload);
+      if (result) return { ...result, value };
+    }
   }
-  const interpreter = registry.find((candidate) => candidate.matches(payload)) ?? textInterpreter;
-  return interpreter.present(payload);
+  return { kind: 'text', value };
 }

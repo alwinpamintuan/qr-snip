@@ -33,7 +33,10 @@ export function decodeRgba(image: RgbaImage): string | null {
 }
 
 function assertImage(image: RgbaImage): void {
-  if (image.width <= 0 || image.height <= 0 || image.width * image.height > MAX_DECODE_PIXELS) {
+  if (!Number.isInteger(image.width) || !Number.isInteger(image.height)
+    || image.width <= 0 || image.height <= 0
+    || Math.max(image.width, image.height) > MAX_DECODE_DIMENSION
+    || image.width * image.height > MAX_DECODE_PIXELS) {
     throw new RangeError('Image exceeds the decoder resource budget.');
   }
   if (image.data.byteLength !== image.width * image.height * 4) {

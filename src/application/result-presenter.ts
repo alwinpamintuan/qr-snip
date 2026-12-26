@@ -28,9 +28,8 @@ export class ResultPresenter {
     if (result.openUrl && linkSecurity?.requiresConfirmation) {
       return this.previewSuspiciousLink(result.value, result.openUrl, linkSecurity);
     }
-    const displayed = this.displayPayload(
-      result.kind === 'wifi' ? maskWifiPassword(result.value) : result.value,
-    );
+    // Incomplete Wi-Fi records can fall back to text but still contain a password.
+    const displayed = this.displayPayload(maskWifiPassword(result.value));
     const url = result.openUrl;
     return {
       title: this.resultKindLabel(result.kind),

@@ -63,13 +63,19 @@ export class SnipperApplication {
       },
     });
     window.addEventListener('pagehide', this.onPageHide);
+    window.addEventListener('resize', this.onResize);
     window.addEventListener('keydown', this.onKeyDown, true);
   }
 
   private readonly onPageHide = () => this.destroy();
 
+  private readonly onResize = () => {
+    this.keyboardSelection?.fit({ width: window.innerWidth, height: window.innerHeight });
+  };
+
   destroy(dismiss = false): void {
     window.removeEventListener('pagehide', this.onPageHide);
+    window.removeEventListener('resize', this.onResize);
     this.phase = 'idle';
     window.removeEventListener('keydown', this.onKeyDown, true);
     this.decodeController?.abort();

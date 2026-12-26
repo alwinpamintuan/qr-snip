@@ -1,5 +1,5 @@
 import { isAllowedOpenUrl } from '../src/core/result';
-import { isOpenResultMessage } from '../src/core/messages';
+import { isOpenResultMessage, type ProbeContentMessage, type StartCaptureMessage } from '../src/core/messages';
 import { createI18n, type MessageKey, type Translator } from '../src/i18n/messages';
 import { loadSettings } from '../src/application/settings-store';
 
@@ -41,7 +41,8 @@ export default defineBackground(() => {
     void handleInstalled(details.reason);
   });
 
-  browser.runtime.onMessage.addListener((message: unknown) => {
+  browser.runtime.onMessage.addListener((message: unknown, sender) => {
+    if (sender.id !== browser.runtime.id || sender.tab?.id === undefined || sender.frameId !== 0) return undefined;
     if (!isOpenResultMessage(message) || !isAllowedOpenUrl(message.url)) return undefined;
     return browser.tabs.create({ url: message.url }).then(() => true, () => false);
   });
@@ -52,17 +53,13 @@ async function beginSnip(tabId: number, tab: Browser.tabs.Tab, t: Translator): P
 
   let failure: ActivationFailure = 'injection-failed';
   try {
-    const probe = (): Promise<unknown> => browser.tabs.sendMessage(tabId, { type: 'PROBE_CONTENT' });
-    let state = await probe().catch(() => undefined);
-    if (state === undefined) {
-      await browser.scripting.executeScript({ target: { tabId }, files: ['/content-scripts/snipper.js'] });
-      state = await probe();
-    }
+    const invocationId = crypto.randomUUID();
+    const state = await probeScanner(tabId, invocationId);
     if (state === 'active') return;
     if (state !== 'idle') return showActionError(tabId, failure, t);
 
     failure = 'navigation-race';
-    if (!await tabIsCurrent(tabId, tab.url)) return showActionError(tabId, failure, t);
+    if (!await tabIsCurrent(tabId, tab)) return showActionError(tabId, failure, t);
     failure = 'capture-failed';
     const [capture, preferences] = await Promise.allSettled([
       browser.tabs.captureVisibleTab(tab.windowId, { format: 'png' }),
@@ -72,15 +69,23 @@ async function beginSnip(tabId: number, tab: Browser.tabs.Tab, t: Translator): P
     if (capture.status === 'rejected') throw capture.reason;
     if (preferences.status === 'rejected') return showActionError(tabId, 'extension-invalidated', t);
     failure = 'navigation-race';
-    if (!await tabIsCurrent(tabId, tab.url)) return showActionError(tabId, failure, t);
-    const invocationId = crypto.randomUUID();
+    if (!await tabIsCurrent(tabId, tab)) return showActionError(tabId, failure, t);
     const response = await browser.tabs.sendMessage(tabId, {
       type: 'START_CAPTURE', invocationId, screenshotUrl: capture.value, settings: preferences.value,
-    });
-    if (response?.invocationId !== invocationId) await showActionError(tabId, failure, t);
+    } satisfies StartCaptureMessage, { frameId: 0 });
+    if (response?.started !== true || response.invocationId !== invocationId) await showActionError(tabId, failure, t);
   } catch (error) {
     await showActionError(tabId, categorizeApiError(error, failure), t);
   }
+}
+
+async function probeScanner(tabId: number, invocationId: string): Promise<unknown> {
+  const message: ProbeContentMessage = { type: 'PROBE_CONTENT', invocationId };
+  const probe = () => browser.tabs.sendMessage(tabId, message, { frameId: 0 });
+  const state = await probe().catch(() => undefined);
+  if (state !== undefined) return state;
+  await browser.scripting.executeScript({ target: { tabId }, files: ['/content-scripts/snipper.js'] });
+  return probe();
 }
 
 async function handleInstalled(reason: string): Promise<void> {
@@ -89,10 +94,11 @@ async function handleInstalled(reason: string): Promise<void> {
   await browser.tabs.create({ url: browser.runtime.getURL('/options.html?onboarding=1') });
 }
 
-async function tabIsCurrent(tabId: number, initialUrl: string | undefined): Promise<boolean> {
+async function tabIsCurrent(tabId: number, initial: Browser.tabs.Tab): Promise<boolean> {
   try {
     const current = await browser.tabs.get(tabId);
-    return current.active && current.url === initialUrl;
+    // captureVisibleTab targets a window. A moved tab can still be active in its new window.
+    return current.active && current.windowId === initial.windowId && current.url === initial.url;
   } catch {
     return false;
   }
@@ -123,8 +129,10 @@ async function showActionError(tabId: number | undefined, failure: ActivationFai
       browser.action.setTitle({ tabId, title }),
     ]);
     setTimeout(() => {
-      void browser.action.setBadgeText({ tabId, text: '' });
-      void browser.action.setTitle({ tabId, title: t('actionTitle') });
+      void Promise.allSettled([
+        browser.action.setBadgeText({ tabId, text: '' }),
+        browser.action.setTitle({ tabId, title: t('actionTitle') }),
+      ]);
     }, 5000);
   } catch {
     // The recovery hint cannot be displayed after the tab or extension context disappears.

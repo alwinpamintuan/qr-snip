@@ -99,8 +99,8 @@ export function toPixelCrop(
 
   const scaleX = image.width / viewport.width;
   const scaleY = image.height / viewport.height;
-  const sx = Math.max(0, Math.floor(rect.x * scaleX));
-  const sy = Math.max(0, Math.floor(rect.y * scaleY));
+  const sx = Math.min(image.width - 1, Math.max(0, Math.floor(rect.x * scaleX)));
+  const sy = Math.min(image.height - 1, Math.max(0, Math.floor(rect.y * scaleY)));
   const right = Math.min(image.width, Math.ceil((rect.x + rect.width) * scaleX));
   const bottom = Math.min(image.height, Math.ceil((rect.y + rect.height) * scaleY));
 

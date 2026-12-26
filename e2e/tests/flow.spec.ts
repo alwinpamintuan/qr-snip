@@ -49,6 +49,21 @@ test('copy closes by default only once the clipboard succeeds', async ({ page })
   await expect(page.locator('.qr-snip-app')).toHaveCount(0);
 });
 
+test('unsupported links stay copy-only and preserve whitespace', async ({ page }) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, 'clipboard', { value: {
+      writeText: async (text: string) => { document.body.dataset.copied = text; },
+    } });
+  });
+  await page.goto('/harness/?scenario=unsupported');
+  await completeKeyboardSelection(page);
+  await expect(page.getByRole('dialog')).toBeVisible();
+  await expect(page.getByRole('button', { name: /Open/ })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Copy' }).click();
+  await expect(page.locator('body')).toHaveAttribute('data-copied', '  ftp://user@example.org\n');
+  await expect(page.getByTestId('test-state')).toHaveText('Harness ready');
+});
+
 test('opening a link can leave the result available', async ({ page }) => {
   await page.goto('/harness/?keepOpen');
   await completeKeyboardSelection(page);
@@ -176,6 +191,21 @@ test('structured payloads show inactive summaries and preserve copy-only handlin
   await expect(page.getByRole('button', { name: 'Copy', exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Open' })).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Open link' })).toHaveCount(0);
+});
+
+test('keyboard selection stays inside a resized viewport through retry', async ({ page }) => {
+  await page.goto('/harness/?scenario=not-found');
+  await expect(page.getByText('Drag around a QR code')).toBeVisible();
+  await page.keyboard.press('k');
+  const selection = page.locator('.selection.visible');
+  await expect(selection).toBeVisible();
+  await page.setViewportSize({ width: 400, height: 350 });
+  await expect(selection).toHaveCSS('left', '160px');
+  await expect(selection).toHaveCSS('top', '110px');
+  await page.keyboard.press('Enter');
+  await expect(page.getByText('No QR code found')).toBeVisible();
+  await expect(selection).toHaveCSS('left', '160px');
+  await expect(selection).toHaveCSS('top', '110px');
 });
 
 test('a missed scan can be retried immediately with the keyboard', async ({ page }) => {

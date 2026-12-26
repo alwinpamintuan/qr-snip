@@ -1,10 +1,10 @@
-import type { InterpretedResult, ResultField, ResultInterpreter } from './contract';
+import type { ResultField, ResultInterpreter } from './contract';
 
 export const wifiInterpreter: ResultInterpreter = {
   id: 'wifi',
-  matches: (payload) => parseWifi(payload) !== null,
-  present: (payload) => {
-    const wifi = parseWifi(payload)!;
+  interpret(payload) {
+    const wifi = parseWifi(payload);
+    if (!wifi) return null;
     const fields: ResultField[] = [
       { label: 'networkName', value: wifi.name },
       { label: 'security', value: wifi.security || 'nopass' },
@@ -15,31 +15,33 @@ export const wifiInterpreter: ResultInterpreter = {
         ...(wifi.password ? { sensitive: true } : {}),
       },
     ];
-    return { value: payload, kind: 'wifi', fields };
+    return { kind: 'wifi', fields };
   },
 };
 
-export const vcardInterpreter: ResultInterpreter = {
-  id: 'vcard',
-  matches: (payload) => parseVcard(payload) !== null,
-  present: (payload) => ({ value: payload, kind: 'contact', fields: parseVcard(payload)! }),
-};
+function summaryInterpreter(
+  kind: 'contact' | 'calendar' | 'geo',
+  parse: (payload: string) => readonly ResultField[] | null,
+): ResultInterpreter {
+  return {
+    id: kind,
+    interpret(value) {
+      const fields = parse(value);
+      return fields && { kind, fields };
+    },
+  };
+}
 
-export const calendarInterpreter: ResultInterpreter = {
-  id: 'calendar',
-  matches: (payload) => parseCalendar(payload) !== null,
-  present: (payload) => ({ value: payload, kind: 'calendar', fields: parseCalendar(payload)! }),
-};
-
-export const geoInterpreter: ResultInterpreter = {
-  id: 'geo',
-  matches: (payload) => parseGeo(payload) !== null,
-  present: (payload) => ({ value: payload, kind: 'geo', fields: parseGeo(payload)! }),
-};
+export const vcardInterpreter = summaryInterpreter('contact', parseVcard);
+export const calendarInterpreter = summaryInterpreter('calendar', parseCalendar);
+export const geoInterpreter = summaryInterpreter('geo', parseGeo);
 
 export function maskWifiPassword(payload: string): string {
+  const trimmed = payload.trim();
+  if (!/^WIFI:/i.test(trimmed)) return payload;
   // Use the parser's escape handling, including duplicate and escaped keys.
-  const fields = parseEscapedFields(payload.slice(5, -2));
+  const fields = parseEscapedFields(trimmed.slice(5));
+  if (!fields.has('P')) return payload;
   const escape = (value: string) => value.replace(/[\\;:"]/g, '\\$&');
   return 'WIFI:' + [...fields].map(([key, value]) =>
     escape(key) + ':' + (key === 'P' && value ? '••••••••••' : escape(value)),
@@ -52,7 +54,7 @@ function parseWifi(payload: string): Readonly<{
   hidden: boolean;
   password: string;
 }> | null {
-  if (!payload.toUpperCase().startsWith('WIFI:') || !payload.endsWith(';;')) return null;
+  if (!/^WIFI:/i.test(payload) || !payload.endsWith(';;')) return null;
   const fields = parseEscapedFields(payload.slice(5, -2));
   const name = fields.get('S') ?? '';
   if (!name) return null;
@@ -67,6 +69,7 @@ function parseWifi(payload: string): Readonly<{
 }
 
 function parseVcard(payload: string): readonly ResultField[] | null {
+  if (!/^BEGIN:VCARD\b/i.test(payload)) return null;
   const lines = contentLines(payload);
   if (!hasEnvelope(lines, 'VCARD')) return null;
   const name = firstValue(lines, ['FN', 'N']);
@@ -80,6 +83,7 @@ function parseVcard(payload: string): readonly ResultField[] | null {
 }
 
 function parseCalendar(payload: string): readonly ResultField[] | null {
+  if (!/^BEGIN:VEVENT\b/im.test(payload)) return null;
   const lines = contentLines(payload);
   const eventStart = lines.findIndex((line) => line.toUpperCase() === 'BEGIN:VEVENT');
   const eventEnd = lines.findIndex((line, index) => index > eventStart && line.toUpperCase() === 'END:VEVENT');
@@ -100,6 +104,7 @@ function parseGeo(payload: string): readonly ResultField[] | null {
   if (!match) return null;
   const coordinates = (match[1] ?? '').split(',');
   if (coordinates.length < 2 || coordinates.length > 3) return null;
+  if (!coordinates.every((part) => /^-?\d+(?:\.\d+)?$/.test(part))) return null;
   const latitude = Number(coordinates[0]);
   const longitude = Number(coordinates[1]);
   const altitude = coordinates[2] === undefined ? undefined : Number(coordinates[2]);

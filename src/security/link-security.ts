@@ -32,7 +32,7 @@ export function assessLinkSecurity(value: string, toUnicode: (hostname: string) 
     risks.push({ code: 'credentials' });
   }
 
-  if (url.hostname.toLowerCase().includes('xn--')) {
+  if (url.hostname.split('.').some((label) => label.startsWith('xn--'))) {
     risks.push({
       code: 'internationalized-domain',
     });
@@ -65,11 +65,23 @@ function isIpAddress(hostname: string): boolean {
 }
 
 function isLocalNetworkHost(hostname: string): boolean {
-  const normalizedHost = hostname.toLowerCase().replace(/^\[|\]$/g, '');
-  return normalizedHost === 'localhost'
-    || normalizedHost === '::1'
-    || normalizedHost.endsWith('.local')
-    || PRIVATE_IPV4_PATTERNS.some((pattern) => pattern.test(normalizedHost));
+  // URL canonicalizes IPv6 and converts dotted IPv4 tails to hexadecimal pairs.
+  const host = hostname.replace(/\.$/, '');
+  if (host.startsWith('[')) {
+    const mapped = /^\[::ffff:([\da-f]{1,4}):([\da-f]{1,4})\]$/.exec(host);
+    if (mapped) {
+      const high = Number.parseInt(mapped[1]!, 16);
+      const low = Number.parseInt(mapped[2]!, 16);
+      return isPrivateIpv4([high >> 8, high & 255, low >> 8, low & 255].join('.'));
+    }
+    return host === '[::1]' || host === '[::]' || /^\[(?:f[cd][\da-f]{2}|fe[89ab][\da-f]):/.test(host);
+  }
+  return host === 'localhost' || host.endsWith('.localhost') || host.endsWith('.local')
+    || (isIpAddress(host) && isPrivateIpv4(host));
+}
+
+function isPrivateIpv4(host: string): boolean {
+  return host === '0.0.0.0' || PRIVATE_IPV4_PATTERNS.some((pattern) => pattern.test(host));
 }
 
 function usesUnusualPort(url: URL): boolean {

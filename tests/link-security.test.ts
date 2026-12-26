@@ -41,10 +41,22 @@ describe('link security assessment', () => {
     ['https://172.31.2.4', ['ip-address', 'local-network']],
     ['https://192.168.2.4', ['ip-address', 'local-network']],
     ['https://printer.local', ['local-network']],
+    ['https://printer.local.', ['local-network']],
+    ['https://app.localhost.', ['local-network']],
+    ['https://[::1]', ['ip-address', 'local-network']],
+    ['https://[fd00::42]', ['ip-address', 'local-network']],
+    ['https://[fe80::1]', ['ip-address', 'local-network']],
+    ['https://[::ffff:192.168.1.1]', ['ip-address', 'local-network']],
     ['https://example.com:8443', ['unusual-port']],
   ])('maps the documented threat signal for %s', (url, expectedCodes) => {
     expect(assessLinkSecurity(url).risks.map((risk) => risk.code)).toEqual(expect.arrayContaining(expectedCodes));
   });
+
+  it.each(['https://10.example.org', 'https://[2001:db8::1]', 'https://[::ffff:203.0.113.1]'])(
+    'does not flag a local network based on a partial match in %s', (url) => {
+      expect(assessLinkSecurity(url).risks).not.toContainEqual({ code: 'local-network' });
+    },
+  );
 
   it('provides both ASCII and Unicode hostname forms through the reviewed IDNA adapter', () => {
     expect(assessLinkSecurity('https://xn--bcher-kva.example', () => 'bücher.example').hostname).toEqual({

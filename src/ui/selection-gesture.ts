@@ -29,6 +29,7 @@ export class SelectionGesture {
     this.surface.addEventListener('pointermove', this.onPointerMove);
     this.surface.addEventListener('pointerup', this.onPointerUp);
     this.surface.addEventListener('pointercancel', this.onPointerCancel);
+    this.surface.addEventListener('lostpointercapture', this.onPointerCancel);
   }
 
   detach(): void {
@@ -36,6 +37,7 @@ export class SelectionGesture {
     this.surface.removeEventListener('pointermove', this.onPointerMove);
     this.surface.removeEventListener('pointerup', this.onPointerUp);
     this.surface.removeEventListener('pointercancel', this.onPointerCancel);
+    this.surface.removeEventListener('lostpointercapture', this.onPointerCancel);
     this.cancel();
   }
 

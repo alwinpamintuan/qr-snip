@@ -15,6 +15,45 @@ describe('QR result handling', () => {
     });
   });
 
+  it.each([
+    ['+1 (202) 555-0123', 'tel:+1(202)555-0123'],
+    ['TEL:555 0123', 'tel:5550123'],
+    ['user+test@example.org', 'mailto:user+test@example.org'],
+    ['mailto:info@example.org?subject=Hello%20world', 'mailto:info@example.org?subject=Hello%20world'],
+    ['HTTPS://EXAMPLE.ORG', 'https://example.org/'],
+  ])('preserves the source for copy and accepts the reviewed destination for %s', (input, destination) => {
+    const value = '\u2003' + input + '\n';
+    expect(interpretResult(value)).toMatchObject({ value, openUrl: destination });
+    expect(isAllowedOpenUrl(destination)).toBe(true);
+    expect(isAllowedOpenUrl(value)).toBe(false);
+  });
+
+  it.each([
+    'javascript:hello@example.org',
+    'ftp://user@example.org',
+    'https:example.org',
+    'https://exam\nple.org',
+    'https://exam\u2028ple.org',
+    'https://example.org\\other',
+    'https://example.org/\u202Etxt',
+    'tel:-------',
+    'tel:123456\n789',
+    'mailto:',
+    'mailto:invalid',
+    'mailto:a%0db@example.org',
+    'mailto:one,two@example.org',
+    'mailto:person@example.org\n?subject=Hi',
+    'name?subject=foo@example.org',
+  ])('keeps ambiguous or malformed destinations copy-only: %s', (value) => {
+    expect(interpretResult(value)).toEqual({ kind: 'text', value });
+    expect(isAllowedOpenUrl(value)).toBe(false);
+  });
+
+  it('requires explicit protocols at the browser boundary', () => {
+    expect(isAllowedOpenUrl('user@example.org')).toBe(false);
+    expect(isAllowedOpenUrl('5550123')).toBe(false);
+  });
+
   it('keeps ordinary payloads as text', () => {
     const result = interpretResult('unrecognized:value');
     expect(result.kind).toBe('text');

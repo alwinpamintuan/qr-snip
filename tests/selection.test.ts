@@ -44,6 +44,14 @@ describe('selection geometry', () => {
     )).toEqual({ sx: 190, sy: 190, sw: 10, sh: 10 });
   });
 
+  it('clamps a selection left outside the viewport after resizing', () => {
+    expect(toPixelCrop(
+      { x: 300, y: 200, width: 20, height: 20 },
+      { width: 100, height: 80 },
+      { width: 200, height: 160 },
+    )).toEqual({ sx: 199, sy: 159, sw: 1, sh: 1 });
+  });
+
   it('expands a decode crop enough to recover a tightly clipped QR edge', () => {
     expect(expandPixelCrop(
       { sx: 271, sy: 325, sw: 450, sh: 462 },

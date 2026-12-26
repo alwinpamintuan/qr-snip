@@ -21,6 +21,5 @@ export type InterpretedResult = Readonly<{
 
 export interface ResultInterpreter {
   readonly id: string;
-  matches(payload: string): boolean;
-  present(payload: string): InterpretedResult;
+  interpret(payload: string): Omit<InterpretedResult, 'value'> | null;
 }

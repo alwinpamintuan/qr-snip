@@ -74,7 +74,10 @@ class DeterministicDecoder implements QrDecoder {
       return { ok: true, value: 'http://user:pass@192.168.1.4:8080/path', ...diagnostics };
     }
     if (scenario === 'wifi') {
-      return { ok: true, value: 'WIFI:T:WPA;S:Guest network;P:local-secret;H:false;;', ...diagnostics };
+      return { ok: true, value: '  WIFI:T:WPA;S:Guest network;P:local-secret;H:false;;\n', ...diagnostics };
+    }
+    if (scenario === 'unsupported') {
+      return { ok: true, value: '  ftp://user@example.org\n', ...diagnostics };
     }
     return { ok: true, value: 'https://example.com/qr-snip', ...diagnostics };
   }
