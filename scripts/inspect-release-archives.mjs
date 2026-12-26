@@ -1,7 +1,8 @@
 import { createHash } from 'node:crypto';
 import { readFile, readdir } from 'node:fs/promises';
 import { join } from 'node:path';
-import { releaseDirectory, runtimeArchives, sourceArchive, version } from './release-files.mjs';
+import { releaseDirectory, runtimeArchives, sourceArchive } from './release-files.mjs';
+import { assertManifest } from './manifest-policy.mjs';
 import { inflateRawSync } from 'node:zlib';
 
 const expected = [...runtimeArchives.map(({ name }) => name), sourceArchive].sort();
@@ -17,10 +18,7 @@ for (const { name, target } of [...runtimeArchives, { name: sourceArchive }]) {
   if (target) {
     assertStoreArchive(name, entries);
     const manifest = JSON.parse(entryContent(archive, entries.find(e => e.name === 'manifest.json')));
-    const firefox = Boolean(manifest.browser_specific_settings?.gecko);
-    if (manifest.version !== version || manifest.manifest_version !== 3 || firefox !== (target === 'firefox-mv3')) {
-      throw new Error(`Wrong browser or version in ${name}.`);
-    }
+    assertManifest(target, manifest);
     checksums.push(`${createHash('sha256').update(archive).digest('hex')}  ${name}`);
   } else {
     for (const file of ['package.json', 'pnpm-lock.yaml', 'wxt.config.ts', 'entrypoints/background.ts']) {
@@ -35,11 +33,15 @@ if (published.trimEnd() !== checksums.join('\n')) throw new Error('Runtime archi
 console.log(`Verified ${checksums.length} release checksums.`);
 
 function assertSafeNames(archiveName, entries) {
+  const seen = new Set();
   for (const { name } of entries) {
-    if (name.startsWith('/') || name.includes('..') || name.includes('\\')) {
+    const key = name.toLowerCase();
+    if (seen.has(key)) throw new Error(`${archiveName} contains a duplicate entry for ${name}.`);
+    seen.add(key);
+    if (name.includes('\\') || name.includes(':') || name.split('/').some(part => !part || part === '.' || part === '..')) {
       throw new Error(`${archiveName} contains unsafe path ${name}.`);
     }
-    if (/(^|\/)(\.env(?:\.|$)|.*\.(?:pem|key|p12|pfx)|id_rsa|credentials?\.json)$/iu.test(name)) {
+    if (/(^|\/)(\.env(?:\..*)?|.*\.(?:pem|key|p12|pfx)|id_rsa|credentials?\.json)$/iu.test(name)) {
       throw new Error(`${archiveName} contains a secret-like filename ${name}.`);
     }
   }

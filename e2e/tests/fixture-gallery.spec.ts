@@ -1,5 +1,10 @@
 import { expect, test } from '@playwright/test';
 
+test('fixture server serves only the browser test assets', async ({ request }) => {
+  expect((await request.get('/package.json')).status()).toBe(404);
+  expect((await request.get('/harness/index.html')).status()).toBe(200);
+});
+
 test('synthetic fixture gallery exercises hostile and changing page content', async ({ page }) => {
   await page.goto('/e2e/fixtures/gallery.html');
   await expect(page.getByRole('img', { name: 'Synthetic QR code', exact: true })).toBeVisible();

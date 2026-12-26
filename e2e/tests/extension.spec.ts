@@ -252,3 +252,30 @@ test('frozen pixels stay registered across scrollbar layouts, drag, wheel and Es
   await fixturePage.mouse.wheel(0, 240);
   await expect.poll(() => fixturePage.evaluate(() => scrollY)).toBeGreaterThan(0);
 });
+
+test('the bundled sample QR decodes to the destination shown in Settings', async ({}, testInfo) => {
+  await fixturePage.setContent(`<style>
+    body { margin:0; background: url(/public/preview.jpg) center / cover; height:100vh }
+    img { position:absolute; left:300px; top:225px; border-radius:4px }
+  </style><img src="/public/preview-qr.png" alt="Sample">`);
+  await fixturePage.locator('img').evaluate(image => (image as HTMLImageElement).decode());
+  const session = await context.newCDPSession(fixturePage);
+  const labels = async () => (await session.send('Accessibility.getFullAXTree')).nodes.map(node => node.name?.value);
+  await fixturePage.waitForTimeout(550); // Respect the visible-tab capture quota.
+  await triggerAction();
+  await expect.poll(labels).toContain('Drag around a QR code');
+  await fixturePage.mouse.move(300, 225);
+  await fixturePage.mouse.down();
+  await fixturePage.mouse.move(475, 400);
+  await fixturePage.mouse.up();
+  await expect.poll(labels).toContain('https://example.com/qr-snip');
+  await expect.poll(labels).toContain('Open link');
+  await testInfo.attach('sample-scan', {
+    body: await fixturePage.screenshot({
+      path: testInfo.outputPath('sample-scan.png'),
+      animations: 'disabled', clip: { x: 200, y: 132, width: 815, height: 360 },
+    }),
+    contentType: 'image/png',
+  });
+  await session.detach();
+});
