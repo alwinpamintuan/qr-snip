@@ -1,7 +1,8 @@
-import { readdir, readFile, stat } from 'node:fs/promises';
-import { join, relative, resolve } from 'node:path';
+import { directoryFiles, runtimeArchives } from './release-files.mjs';
+import { stat } from 'node:fs/promises';
+import { resolve } from 'node:path';
 
-const targets = ['chrome-mv3', 'firefox-mv3'];
+const targets = runtimeArchives.map(archive => archive.target);
 const budgets = {
   'content-scripts/snipper.js': 220_000,
   'background.js': 40_000,
@@ -10,10 +11,10 @@ const budgets = {
 
 for (const target of targets) {
   const root = resolve('.output', target);
-  const files = await listFiles(root);
+  const files = await directoryFiles(root);
   const sizes = new Map(await Promise.all(files.map(async (file) => [
-    relative(root, file).replaceAll('\\', '/'),
-    (await stat(file)).size,
+    file.name,
+    (await stat(file.path)).size,
   ])));
   for (const [path, budget] of Object.entries(budgets)) {
     const actual = path === 'total'
@@ -25,14 +26,4 @@ for (const target of targets) {
   const sourceMaps = [...sizes.keys()].filter((path) => path.endsWith('.map'));
   if (sourceMaps.length > 0) throw new Error(`${target} contains source maps: ${sourceMaps.join(', ')}`);
   console.log(`${target}: ${sizes.size} files, ${[...sizes.values()].reduce((sum, size) => sum + size, 0)} bytes.`);
-}
-
-async function listFiles(root) {
-  const files = [];
-  for (const entry of await readdir(root, { withFileTypes: true })) {
-    const path = join(root, entry.name);
-    if (entry.isDirectory()) files.push(...await listFiles(path));
-    else if (entry.isFile()) files.push(path);
-  }
-  return files.sort();
 }

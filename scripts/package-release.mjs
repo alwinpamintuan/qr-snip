@@ -1,14 +1,8 @@
 import { execFileSync } from 'node:child_process';
-import { mkdir, readFile, readdir, rm, stat, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import { join, relative, resolve } from 'node:path';
-import { deflateRawSync } from 'node:zlib';
-import { releaseDirectory, runtimeArchives, sourceArchive } from './release-files.mjs';
-
-const crcTable = Array.from({ length: 256 }, (_, index) => {
-  let value = index;
-  for (let bit = 0; bit < 8; bit += 1) value = value & 1 ? 0xedb88320 ^ (value >>> 1) : value >>> 1;
-  return value >>> 0;
-});
+import { crc32, deflateRawSync } from 'node:zlib';
+import { directoryFiles, releaseDirectory, releaseEpoch, runtimeArchives, sourceArchive } from './release-files.mjs';
 
 const sourceEpoch = releaseEpoch();
 await rm(releaseDirectory, { recursive: true, force: true });
@@ -26,24 +20,9 @@ for (const archive of archives) {
   console.log(`Created ${relative(process.cwd(), output)} (${archive.files.length} files).`);
 }
 
-async function directoryFiles(root) {
-  const absoluteFiles = await walk(root);
-  return absoluteFiles.map((path) => ({ path, name: relative(root, path).replaceAll('\\', '/') }));
-}
-
 function trackedSourceFiles() {
   const output = execFileSync('git', ['ls-files', '-z'], { encoding: 'utf8' });
   return output.split('\0').filter(Boolean).sort().map((name) => ({ path: resolve(name), name }));
-}
-
-async function walk(root) {
-  const files = [];
-  for (const entry of await readdir(root, { withFileTypes: true })) {
-    const path = join(root, entry.name);
-    if (entry.isDirectory()) files.push(...await walk(path));
-    else if (entry.isFile()) files.push(path);
-  }
-  return files.sort();
 }
 
 async function createZip(files, epoch) {
@@ -99,26 +78,10 @@ async function createZip(files, epoch) {
   return Buffer.concat([...localRecords, centralDirectory, end]);
 }
 
-function releaseEpoch() {
-  const configured = Number(process.env.SOURCE_DATE_EPOCH);
-  if (Number.isInteger(configured) && configured > 0) return configured;
-  try {
-    return Number(execFileSync('git', ['show', '-s', '--format=%ct', 'HEAD'], { encoding: 'utf8' }).trim());
-  } catch {
-    return 315532800;
-  }
-}
-
 function dosTimestamp(epoch) {
   const date = new Date(Math.max(epoch * 1000, Date.UTC(1980, 0, 1)));
   return {
     time: (date.getUTCHours() << 11) | (date.getUTCMinutes() << 5) | Math.floor(date.getUTCSeconds() / 2),
     date: ((date.getUTCFullYear() - 1980) << 9) | ((date.getUTCMonth() + 1) << 5) | date.getUTCDate(),
   };
-}
-
-function crc32(data) {
-  let value = 0xffffffff;
-  for (const byte of data) value = crcTable[(value ^ byte) & 0xff] ^ (value >>> 8);
-  return (value ^ 0xffffffff) >>> 0;
 }

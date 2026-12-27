@@ -1,8 +1,9 @@
 import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
+import { runtimeArchives } from './release-files.mjs';
 import { assertManifest } from './manifest-policy.mjs';
 
-const targets = ['chrome-mv3', 'firefox-mv3'];
+const targets = runtimeArchives.map(archive => archive.target);
 
 for (const target of targets) {
   const path = resolve('.output', target, 'manifest.json');

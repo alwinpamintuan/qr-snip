@@ -2,10 +2,9 @@ import { createRequire } from 'node:module';
 import { createHash } from 'node:crypto';
 import { mkdir, readFile, realpath, writeFile } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
-import { execFileSync } from 'node:child_process';
+import { releaseDirectory, releaseEpoch } from './release-files.mjs';
 import packageMetadata from '../package.json' with { type: 'json' };
 
-const releaseDirectory = resolve('.output', 'releases');
 const components = new Map();
 const dependencyGraph = new Map();
 
@@ -95,10 +94,4 @@ function deterministicUuid(seed) {
   bytes[8] = (bytes[8] & 0x3f) | 0x80;
   const hex = bytes.toString('hex');
   return `urn:uuid:${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
-}
-
-function releaseEpoch() {
-  const configured = Number(process.env.SOURCE_DATE_EPOCH);
-  if (Number.isInteger(configured) && configured > 0) return configured;
-  return Number(execFileSync('git', ['show', '-s', '--format=%ct', 'HEAD'], { encoding: 'utf8' }).trim());
 }
