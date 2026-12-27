@@ -50,7 +50,8 @@ export function migrateSettings(value: unknown): Settings {
 
 export function isSettings(value: unknown): value is Settings {
   if (!isRecord(value)) return false;
-  return Object.entries(migrateSettings(value)).every(([key, field]) => value[key] === field);
+  const fields = Object.entries(migrateSettings(value));
+  return Object.keys(value).length === fields.length && fields.every(([key, field]) => value[key] === field);
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {

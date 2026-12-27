@@ -1,6 +1,6 @@
-import { describe, expect, it, vi } from 'vitest';
-import { WorkerClient } from '../src/platform/decoder/worker-client';
-import type { DecodeRequest, WorkerResponse } from '../src/workers/protocol';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { WorkerClient } from '../src/decoder/worker-client';
+import type { DecodeRequest, WorkerResponse } from '../src/decoder/qr-decoder.worker';
 
 const pixels = { width: 2, height: 2, data: new Uint8ClampedArray(16) } as ImageData;
 
@@ -53,13 +53,44 @@ describe('decoder worker transport', () => {
     expect(worker.terminate).toHaveBeenCalledOnce();
   });
 
-  it('reports transport failures while leaving the source available for fallback', async () => {
+});
+
+describe('native QR decoder fallback', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('decodes through the browser detector when the inline worker is unavailable', async () => {
     const { client, worker } = setup();
     worker.postMessage.mockImplementationOnce(() => { throw new Error('Worker unavailable'); });
-    await expect(client.decode(pixels, new AbortController().signal)).resolves.toEqual({
-      ok: false, reason: 'image-error',
+    const close = vi.fn();
+    const bitmap = { close } as unknown as ImageBitmap;
+    const detect = vi.fn(async () => [{ rawValue: 'https://example.com/native-fallback' }]);
+    vi.stubGlobal('createImageBitmap', vi.fn(async () => bitmap));
+    vi.stubGlobal('BarcodeDetector', class {
+      constructor(options: { formats: string[] }) {
+        expect(options).toEqual({ formats: ['qr_code'] });
+      }
+
+      detect = detect;
     });
-    expect(pixels.data.byteLength).toBe(16);
+
+    await expect(client.decode(pixels, new AbortController().signal)).resolves.toEqual({
+      ok: true,
+      value: 'https://example.com/native-fallback',
+    });
     expect(worker.terminate).toHaveBeenCalledOnce();
+    expect(createImageBitmap).toHaveBeenCalledWith(pixels);
+    expect(detect).toHaveBeenCalledWith(bitmap);
+    expect(close).toHaveBeenCalledOnce();
+  });
+
+  it('reports the worker failure when the browser has no native detector', async () => {
+    const client = new WorkerClient(() => { throw new Error('Blocked by policy'); });
+    vi.stubGlobal('BarcodeDetector', undefined);
+    vi.stubGlobal('createImageBitmap', undefined);
+
+    await expect(client.decode(pixels, new AbortController().signal)).resolves.toEqual({
+      ok: false,
+      reason: 'image-error',
+    });
   });
 });

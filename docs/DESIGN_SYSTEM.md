@@ -18,14 +18,6 @@ The scanner and settings preview share `src/ui/result-card.ts`, `src/ui/snipper-
 
 First run pairs the actual shortcut and instructions with the same example used in Settings. The two views share one preview. Settings reuses the existing card for theme and accent updates. Keep save feedback outside the form so changes never shift a control under the pointer.
 
-## Visual gallery
+## Visual checks
 
-Build the extension and open `gallery.html`. Query parameters make deterministic visual-regression states available without changing application state:
-
-- `?theme=light` or `?theme=dark`
-- `?contrast=more`
-- `?viewport=narrow`
-- `?scale=2`
-- `?dir=rtl`
-
-The gallery shows ordinary and flagged links in collapsed and expanded states using the production result renderer. Browser tests attach snapshots for light, dark, increased contrast, narrow and 200% body text.
+Use the Settings preview to inspect themes and accents. Run `pnpm test:e2e` to exercise the scanner at narrow widths, with long RTL labels and with reduced motion. The Chromium extension tests attach screenshots of Settings, a warning and the sample result. Check increased contrast and 200% text manually as part of [QA](QA.md).

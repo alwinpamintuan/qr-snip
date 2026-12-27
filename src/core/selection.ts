@@ -59,6 +59,16 @@ export function centeredSelection(bounds: SelectionBounds): SelectionRect {
   };
 }
 
+export function fitSelection(rect: SelectionRect, bounds: SelectionBounds): SelectionRect {
+  const width = Math.min(rect.width, bounds.width);
+  const height = Math.min(rect.height, bounds.height);
+  return {
+    width, height,
+    x: Math.min(rect.x, bounds.width - width),
+    y: Math.min(rect.y, bounds.height - height),
+  };
+}
+
 export function adjustSelection(
   rect: SelectionRect,
   adjustment: SelectionAdjustment,

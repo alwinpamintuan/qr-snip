@@ -4,7 +4,7 @@ const port = process.env.QR_SNIP_TEST_PORT ?? '43174';
 const baseURL = 'http://127.0.0.1:' + port;
 
 export default defineConfig({
-  testDir: './e2e/tests',
+  testDir: './e2e',
   fullyParallel: false,
   forbidOnly: Boolean(process.env.CI),
   retries: process.env.CI ? 2 : 0,
@@ -19,7 +19,7 @@ export default defineConfig({
   },
   webServer: {
     command: 'node e2e/server.mjs',
-    url: baseURL + '/e2e/fixtures/gallery.html',
+    url: baseURL + '/harness/',
     env: { QR_SNIP_TEST_PORT: port },
     reuseExistingServer: false,
     timeout: 15_000,
@@ -28,7 +28,7 @@ export default defineConfig({
     {
       name: 'chromium-harness',
       testIgnore: /extension\.spec\.ts/,
-      use: { ...devices['Desktop Chrome'], permissions: ['clipboard-read', 'clipboard-write'] },
+      use: { ...devices['Desktop Chrome'] },
     },
     {
       name: 'firefox-harness',

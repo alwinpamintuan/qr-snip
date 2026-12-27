@@ -6,8 +6,8 @@ import {
   type SelectionRect,
 } from '../../core/selection';
 
-export type SelectionGestureCallbacks = Readonly<{
-  onStart?: (selection: SelectionRect) => void;
+type SelectionGestureCallbacks = Readonly<{
+  onStart: () => void;
   onChange: (selection: SelectionRect) => void;
   onComplete: (selection: SelectionRect) => void;
   onInvalid: () => void;
@@ -58,7 +58,7 @@ export class SelectionGesture {
     this.activePointerId = event.pointerId;
     this.surface.setPointerCapture(event.pointerId);
     const selection = rectFromPoints(this.dragStart, this.dragStart);
-    this.callbacks.onStart?.(selection);
+    this.callbacks.onStart();
     this.callbacks.onChange(selection);
   };
 

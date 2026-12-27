@@ -1,7 +1,7 @@
-import { createI18n, type MessageKey } from '../../src/i18n/messages';
+import { createI18n, type MessageKey } from '../../src/core/i18n';
 import { ACCENTS, DEFAULT_SETTINGS, THEMES, migrateSettings, type Settings } from '../../src/core/settings';
 import { loadSettings, saveSettings } from '../../src/application/settings-store';
-import { createIcon } from '../../src/ui/icons';
+import { createIcon } from '../../src/ui/components';
 import { themeStyles } from '../../src/ui/theme-tokens';
 import { reveal, trackInput } from '../../src/ui/motion';
 import { createPreview } from './preview';

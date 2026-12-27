@@ -2,7 +2,7 @@
 
 Run `pnpm check` during development for types, unit tests and the English locale contract. Install Chromium and Firefox with `pnpm exec playwright install chromium firefox` before running `pnpm check:full`.
 
-The full suite checks the QR corpus, builds both targets, verifies permissions and bundle budgets, lints Firefox and runs Playwright. Chromium loads the actual extension. Both engines exercise application flows with synthetic screenshots and a controlled decoder. The Firefox harness does not exercise extension injection or signing.
+The full suite checks the QR corpus, builds both targets, verifies permissions and bundle budgets, lints Firefox and runs Playwright. Chromium loads the actual extension. Both engines exercise application flows with synthetic screenshots, production canvas cropping and controlled pixel detection. The Firefox harness does not exercise extension injection or signing.
 
 `pnpm release:verify` runs the full suite, audits runtime dependencies and inspects the archives. See [Maintaining](MAINTAINING.md) for CI and release procedures.
 
@@ -14,24 +14,20 @@ Firefox lint reports an Android compatibility warning because Android support fo
 | --- | --- |
 | Application code compiles without DOM or WXT globals | `tsconfig.application.json` in `pnpm typecheck` |
 | Scanner transitions, retries and stale completions | `tests/snipper-application.test.ts` |
-| Worker transfer, response IDs, cancellation and fallback | `tests/worker-client.test.ts`, `tests/decode-native.test.ts` |
-| Pointer and crop geometry | `tests/selection.test.ts` |
+| Worker transfer, response IDs, cancellation and fallback | `tests/worker-client.test.ts` |
+| Pointer, keyboard, crop geometry and panel placement | `tests/selection.test.ts` |
 | RGBA validation and resource limits | `tests/decode-pipeline.test.ts` |
 | QR compatibility and negative corpus | `tests/fixture-corpus.test.ts` |
-| Payload normalization and protocol allow list | `tests/result.test.ts` |
+| Payload recognition, structured summaries and protocol allow list | `tests/result.test.ts` |
 | Link warning heuristics | `tests/link-security.test.ts` |
-| Capture handshake, navigation races, sender and message checks | `tests/messages.test.ts`, `tests/background.test.ts` |
-| Typed locale registry and pseudo/RTL behavior | `tests/i18n.test.ts`, `scripts/assert-locales.mjs` |
-| Keyboard movement and resize semantics | `tests/selection.test.ts`, `tests/keyboard-selection.test.ts` |
+| Capture handshake, navigation races, sender and message checks | `tests/capture.test.ts` |
+| Locale keys, substitutions and RTL layout | `src/core/i18n.ts`, `scripts/assert-locales.mjs`, `e2e/flow.spec.ts` |
 | Built and archived permissions, worker packaging | `scripts/manifest-policy.mjs`, `scripts/assert-manifest.mjs`, `tests/manifest-policy.test.mjs` |
 | Bundle size budgets | `scripts/assert-bundle-budget.mjs` |
 | Settings defaults, validation, and migration | `tests/settings.test.ts` |
-| First-run education and options persistence | `e2e/tests/extension.spec.ts` |
-| Result registry, structured summaries, and malformed fallback | `tests/result-interpreters.test.ts` |
 | Release ZIP reproducibility, metadata, and content policy | `scripts/package-release.mjs`, `scripts/inspect-release-archives.mjs` |
-| Chromium extension action/reinvocation and component states | `e2e/tests/extension.spec.ts` |
-| Chromium/Firefox critical and accessibility flows | `e2e/tests/flow.spec.ts` |
-| Hostile and mutating page surfaces | `e2e/tests/fixture-gallery.spec.ts` |
+| Chromium installation, settings, activation, capture, page changes and navigation | `e2e/extension.spec.ts` |
+| Chromium/Firefox critical and accessibility flows | `e2e/flow.spec.ts` |
 
 Add tests at the narrowest deterministic boundary. Browser behavior not represented faithfully by Vitest or the deterministic Playwright harness remains in the manual matrix.
 
@@ -53,7 +49,7 @@ Record the operating system, browser version, build target, commit SHA, fixture 
 
 ## QR fixture coverage
 
-The committed corpus in `tests/fixtures/qr/` currently contains 145 positive and 30 negative deterministic fixtures. Its enforced coverage includes:
+The [corpus test](../tests/fixture-corpus.test.ts) generates 145 positive and 30 negative cases in memory on each run. It covers the following inputs.
 
 - QR versions 1, 5, 10, 20, and 40;
 - error correction L, M, Q, and H;
@@ -62,7 +58,7 @@ The committed corpus in `tests/fixtures/qr/` currently contains 145 positive and
 - 1080p, 1440p, 4K, and 2× device-scale screen composites; and
 - deliberately invalid or non-QR images.
 
-The gate requires at least 90% exact-payload success in the positive corpus and zero decoded results in the negative corpus.
+At least 90% of the 140 transformed symbols must decode. The 225 px regression case and all four screen selections must decode. An incorrect payload or a positive result on any negative image fails the suite.
 
 Coverage still to add before promoting additional compatibility claims includes:
 

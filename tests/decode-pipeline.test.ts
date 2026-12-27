@@ -1,7 +1,7 @@
 import QRCode from 'qrcode';
 import { PNG } from 'pngjs';
 import { describe, expect, it } from 'vitest';
-import { constrainedDimensions, MAX_DECODE_DIMENSION, MAX_DECODE_PIXELS } from '../src/core/decode-limits';
+import { constrainedDimensions, MAX_DECODE_DIMENSION, MAX_DECODE_PIXELS } from '../src/core/decode';
 import { decodeRgba } from '../src/core/decode-pipeline';
 
 describe('RGBA decode pipeline', () => {

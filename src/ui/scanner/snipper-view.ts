@@ -1,11 +1,10 @@
-import type { ResultPresentation } from '../../application/result-presentation';
-import type { ScannerEvents, ScannerView } from '../../application/scanner-view';
+import type { ResultPresentation } from '../../application/result-presenter';
+import type { ScannerEvents, ScannerView } from '../../application/snipper-application';
 import type { Settings } from '../../core/settings';
-import type { I18n } from '../../i18n/messages';
+import type { I18n } from '../../core/i18n';
 import { fadeOut } from '../motion';
 import { Feedback } from './feedback';
-import { containFocusAndScroll } from './focus';
-import { createOverlay, type Overlay } from './overlay';
+import { containFocusAndScroll, createOverlay, type Overlay } from './overlay';
 import { ResultPanel } from './result-panel';
 import { SelectionInput } from './selection-input';
 
@@ -27,6 +26,10 @@ export class SnipperView implements ScannerView {
     private readonly id: string,
     private readonly shadowMode: ShadowRootMode = 'closed',
   ) {}
+
+  get snapshot(): HTMLImageElement | undefined {
+    return this.mounted?.ui.snapshot;
+  }
 
   get isDismissing(): boolean {
     return this.dismissing;
@@ -111,7 +114,16 @@ export class SnipperView implements ScannerView {
     this.mounted?.feedback.showToast(message);
   }
 
-  readonly copyFallback = (value: string): boolean => {
+  readonly copy = async (value: string, signal: AbortSignal): Promise<boolean> => {
+    try {
+      await navigator.clipboard.writeText(value);
+      return true;
+    } catch {
+      return !signal.aborted && this.copyFallback(value);
+    }
+  };
+
+  private copyFallback(value: string): boolean {
     if (!this.mounted) return false;
     const { root } = this.mounted.ui;
     const textarea = document.createElement('textarea');
@@ -128,7 +140,7 @@ export class SnipperView implements ScannerView {
       textarea.remove();
       if (focus instanceof HTMLElement) focus.focus();
     }
-  };
+  }
 
   unmount(animate: boolean): void {
     if (!this.mounted) return;

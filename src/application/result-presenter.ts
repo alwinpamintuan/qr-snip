@@ -1,11 +1,56 @@
-import { displayPayload, MAX_DISPLAY_PAYLOAD_LENGTH } from '../core/result';
-import { maskWifiPassword } from '../core/interpreters/wifi';
-import type { InterpretedResult, ResultField, ResultFieldLabel, ResultKind } from '../core/interpreters/contract';
-import type { MessageKey, Translator } from '../i18n/messages';
-import { assessLinkSecurity, displayAddress, type LinkRisk, type LinkSecurityAssessment } from '../security/link-security';
-import { toUnicode } from 'punycode/';
+import type { InterpretedResult, ResultField, ResultFieldLabel, ResultKind } from '../core/result';
+import { maskWifiPassword } from '../core/wifi';
+import type { MessageKey, Translator } from '../core/i18n';
+import { assessLinkSecurity, displayAddress, type LinkRisk, type LinkSecurityAssessment } from '../core/link-security';
 import type { Settings } from '../core/settings';
-import type { ResultPresentation, SummaryFieldPresentation } from './result-presentation';
+
+const MAX_DISPLAY_PAYLOAD_LENGTH = 16_384;
+
+type ResultAction = Readonly<{
+  label: string;
+  kind: 'scan' | 'copy' | 'open' | 'close';
+  filled?: boolean;
+  onSelect: () => void;
+}>;
+
+type SecurityReviewPresentation = Readonly<{
+  summary: string;
+  resolvedDestination?: string;
+  warnings: readonly string[];
+  copyNotice?: string;
+  disclaimer: string;
+}>;
+
+export type ResultPresentation = Readonly<{
+  title: string;
+  subtitle: string;
+  value: string;
+  review?: SecurityReviewPresentation;
+  destination?: URL;
+  expanded?: boolean;
+  confirm?: boolean;
+  hostname?: Readonly<{ ascii: string; unicode: string }>;
+  isWarning: boolean;
+  diagnostics?: Readonly<{
+    summary: string;
+    previewUrl?: string;
+    previewAlt: string;
+  }>;
+  summary?: readonly SummaryFieldPresentation[];
+  actions: readonly ResultAction[];
+}>;
+
+export type SummaryFieldPresentation = Readonly<{
+  label: string;
+  value: string;
+  sensitive?: Readonly<{
+    hiddenLabel: string;
+    revealLabel: string;
+    hideLabel: string;
+    copyLabel: string;
+    onCopy: () => void;
+  }>;
+}>;
 
 export type ResultActions = Readonly<{
   copy: (value: string, passwordOnly?: boolean) => void;
@@ -22,24 +67,21 @@ export class ResultPresenter {
   ) {}
 
   present(result: InterpretedResult): ResultPresentation {
-    const linkSecurity = result.kind === 'url' && result.openUrl
-      ? assessLinkSecurity(result.openUrl, toUnicode)
-      : undefined;
-    if (result.openUrl && linkSecurity?.requiresConfirmation) {
-      return this.previewSuspiciousLink(result.value, result.openUrl, linkSecurity);
-    }
+    const url = result.openUrl;
+    const destination = result.kind === 'url' ? new URL(result.openUrl) : undefined;
+    const link = destination && assessLinkSecurity(destination);
+    if (destination && link?.risks.length) return this.previewSuspiciousLink(result.value, destination, link);
     // Incomplete Wi-Fi records can fall back to text but still contain a password.
     const displayed = this.displayPayload(maskWifiPassword(result.value));
-    const url = result.openUrl;
     return {
       title: this.resultKindLabel(result.kind),
       subtitle: '',
       value: displayed.text,
       ...(result.fields ? { summary: result.fields.map((field) => this.presentField(field)) } : {}),
       confirm: this.settings.confirmOpen,
-      ...(linkSecurity && result.openUrl ? {
-        hostname: linkSecurity.hostname,
-        ...(result.openUrl.length <= MAX_DISPLAY_PAYLOAD_LENGTH ? { destination: new URL(result.openUrl) } : {}),
+      ...(link && destination ? {
+        hostname: link.hostname,
+        ...(destination.href.length <= MAX_DISPLAY_PAYLOAD_LENGTH ? { destination } : {}),
         expanded: this.settings.showDetails,
       } : {}),
       isWarning: false,
@@ -56,8 +98,8 @@ export class ResultPresenter {
     };
   }
 
-  private previewSuspiciousLink(value: string, url: string, assessment: LinkSecurityAssessment): ResultPresentation {
-    const parsed = new URL(url);
+  private previewSuspiciousLink(value: string, parsed: URL, assessment: LinkSecurityAssessment): ResultPresentation {
+    const url = parsed.href;
     const scannedValue = this.displayPayload(displayAddress(value, parsed));
     const resolvedDestination = this.displayPayload(displayAddress(url, parsed));
     const credentials = Boolean(parsed.username || parsed.password);
@@ -94,10 +136,11 @@ export class ResultPresenter {
   }
 
   private displayPayload(value: string): Readonly<{ text: string; truncated: boolean }> {
-    const displayed = displayPayload(value);
-    return displayed.truncated
-      ? { text: `${displayed.text}\n\n${this.t('displayLimitedNotice')}`, truncated: true }
-      : displayed;
+    if (value.length <= MAX_DISPLAY_PAYLOAD_LENGTH) return { text: value, truncated: false };
+    return {
+      text: value.slice(0, MAX_DISPLAY_PAYLOAD_LENGTH) + '\n\n' + this.t('displayLimitedNotice'),
+      truncated: true,
+    };
   }
 
   private resultKindLabel(kind: ResultKind): string {

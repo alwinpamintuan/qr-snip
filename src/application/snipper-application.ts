@@ -1,9 +1,27 @@
 import type { CompletedDecode, DecodeOutcome, QrDecoder } from '../core/decode';
 import type { PixelCrop } from '../core/selection';
 import { DEFAULT_SETTINGS, type Settings } from '../core/settings';
-import type { Translator } from '../i18n/messages';
+import type { Translator } from '../core/i18n';
 import { presentScan, type ScanAttempt } from './scan-presentation';
-import type { ScannerView } from './scanner-view';
+import type { ResultPresentation } from './result-presenter';
+
+export interface ScannerEvents {
+  onReady(): void;
+  onImageError(): void;
+  onSelect(crop: PixelCrop): void;
+  onClose(animate: boolean): void;
+}
+
+export interface ScannerView {
+  readonly isDismissing: boolean;
+  mount(image: string, settings: Settings, events: ScannerEvents): void;
+  unmount(animate: boolean): void;
+  select(retry: boolean): void;
+  showDecoding(): void;
+  showResult(result: ResultPresentation): void;
+  showCopied(passwordOnly: boolean, closing: boolean): void;
+  showToast(message: string): void;
+}
 
 type ScannerDependencies = Readonly<{
   view: ScannerView;
@@ -13,7 +31,7 @@ type ScannerDependencies = Readonly<{
   open: (url: string) => Promise<boolean>;
 }>;
 
-type Frame = Readonly<{ image: string; settings: Settings }>;
+type Frame = Readonly<{ settings: Settings }>;
 type Review = { phase: 'result'; frame: Frame; controller: AbortController; opening: boolean };
 
 type ScanState =
@@ -33,7 +51,7 @@ export class SnipperApplication {
 
   start(image: string, settings: Settings = DEFAULT_SETTINGS): void {
     if (this.active) return;
-    const frame = { image, settings };
+    const frame = { settings };
     const preparing = { phase: 'preparing' as const, frame };
     this.state = preparing;
     try {
@@ -81,9 +99,7 @@ export class SnipperApplication {
     const started = performance.now();
     let outcome: DecodeOutcome;
     try {
-      outcome = await decoder.decode(frame.image, crop, controller.signal, {
-        captureDiagnostics: frame.settings.decoderDiagnostics,
-      });
+      outcome = await decoder.decode(crop, controller.signal, frame.settings.decoderDiagnostics);
     } catch {
       outcome = { ok: false, reason: 'image-error' };
     }

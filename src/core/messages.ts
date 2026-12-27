@@ -1,3 +1,4 @@
+import { isAllowedOpenUrl } from './result';
 import { isSettings, type Settings } from './settings';
 
 export type StartCaptureMessage = {
@@ -44,8 +45,15 @@ export function isStartCaptureMessage(value: unknown): value is StartCaptureMess
     && isSettings(message.settings);
 }
 
-export function isOpenResultMessage(value: unknown): value is OpenResultMessage {
+type MessageSender = {
+  id?: string | undefined;
+  tab?: { id?: number | undefined } | undefined;
+  frameId?: number | undefined;
+};
+
+export function canOpenResult(value: unknown, sender: MessageSender, extensionId: string): value is OpenResultMessage {
+  if (sender.id !== extensionId || sender.tab?.id === undefined || sender.frameId !== 0) return false;
   if (typeof value !== 'object' || value === null) return false;
   const message = value as Partial<OpenResultMessage>;
-  return message.type === 'OPEN_RESULT' && typeof message.url === 'string';
+  return message.type === 'OPEN_RESULT' && typeof message.url === 'string' && isAllowedOpenUrl(message.url);
 }

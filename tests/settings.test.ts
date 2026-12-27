@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { loadSettings, resetSettings, saveSettings, SETTINGS_STORAGE_KEY } from '../src/application/settings-store';
+import { loadSettings } from '../src/application/settings-store';
 import { DEFAULT_SETTINGS, migrateSettings } from '../src/core/settings';
 
 describe('versioned settings', () => {
@@ -32,7 +32,7 @@ describe('versioned settings', () => {
   });
 
   it('sanitizes individual fields in the current schema', () => {
-    expect(migrateSettings({ version: 1, theme: 'neon', closeAfterCopy: 'yes', decoderDiagnostics: true })).toEqual({
+    expect(migrateSettings({ version: DEFAULT_SETTINGS.version, theme: 'neon', confirmOpen: 'yes', decoderDiagnostics: true })).toEqual({
       ...DEFAULT_SETTINGS, decoderDiagnostics: true,
     });
   });
@@ -44,16 +44,16 @@ describe('versioned settings', () => {
       .toEqual({ ...DEFAULT_SETTINGS, accent: 'mint', confirmOpen: true });
   });
 
-  it('persists migrations and supports save and reset through a narrow storage adapter', async () => {
-    const data: Record<string, unknown> = { [SETTINGS_STORAGE_KEY]: { theme: 'dark' } };
+  it('removes unknown fields from storage once and leaves clean settings untouched', async () => {
+    const data = { settings: { ...DEFAULT_SETTINGS, theme: 'dark', unexpected: 'discard' } };
     const storage = {
-      get: vi.fn(async () => ({ ...data })),
+      get: async () => data,
       set: vi.fn(async (items: Record<string, unknown>) => { Object.assign(data, items); }),
     };
-    expect(await loadSettings(storage)).toMatchObject({ version: 3, theme: 'dark' });
-    expect(storage.set).toHaveBeenCalledTimes(1);
-    await saveSettings(storage, { ...DEFAULT_SETTINGS, afterCopy: 'close' });
-    expect(data[SETTINGS_STORAGE_KEY]).toMatchObject({ afterCopy: 'close' });
-    expect(await resetSettings(storage)).toEqual(DEFAULT_SETTINGS);
+    const expected = { ...DEFAULT_SETTINGS, theme: 'dark' };
+    expect(await loadSettings(storage)).toEqual(expected);
+    expect(data.settings).toEqual(expected);
+    await loadSettings(storage);
+    expect(storage.set).toHaveBeenCalledOnce();
   });
 });

@@ -1,9 +1,7 @@
-import { createCaptureHandler } from '../src/application/capture';
+import { createCaptureHandler, type ActivationFailure } from '../src/application/capture';
 import { loadSettings } from '../src/application/settings-store';
-import { isOpenResultMessage } from '../src/core/messages';
-import { isAllowedOpenUrl } from '../src/core/result';
-import { createI18n } from '../src/i18n/messages';
-import { showActionError } from '../src/platform/action-badge';
+import { canOpenResult } from '../src/core/messages';
+import { createI18n, type Translator, type MessageKey } from '../src/core/i18n';
 
 export default defineBackground(() => {
   const { t } = createI18n(browser.i18n);
@@ -28,8 +26,36 @@ export default defineBackground(() => {
   });
 
   browser.runtime.onMessage.addListener((message: unknown, sender) => {
-    if (sender.id !== browser.runtime.id || sender.tab?.id === undefined || sender.frameId !== 0) return undefined;
-    if (!isOpenResultMessage(message) || !isAllowedOpenUrl(message.url)) return undefined;
+    if (!canOpenResult(message, sender, browser.runtime.id)) return undefined;
     return browser.tabs.create({ url: message.url }).then(() => true, () => false);
   });
 });
+
+const FAILURE_MESSAGE_KEYS: Record<ActivationFailure, MessageKey> = {
+  'restricted-page': 'failureRestrictedPage',
+  'permission-expired': 'failurePermissionExpired',
+  'capture-failed': 'failureCaptureFailed',
+  'injection-failed': 'failureInjectionFailed',
+  'navigation-race': 'failureNavigationRace',
+  'tab-closed': 'failureTabClosed',
+  'extension-invalidated': 'failureExtensionInvalidated',
+};
+
+async function showActionError(tabId: number, failure: ActivationFailure, t: Translator): Promise<void> {
+  const title = t(FAILURE_MESSAGE_KEYS[failure]);
+  try {
+    await Promise.all([
+      browser.action.setBadgeBackgroundColor({ tabId, color: '#BA1A1A' }),
+      browser.action.setBadgeText({ tabId, text: '!' }),
+      browser.action.setTitle({ tabId, title }),
+    ]);
+    setTimeout(() => {
+      void Promise.allSettled([
+        browser.action.setBadgeText({ tabId, text: '' }),
+        browser.action.setTitle({ tabId, title: t('actionTitle') }),
+      ]);
+    }, 5000);
+  } catch {
+    // The recovery hint cannot be displayed after the tab or extension context disappears.
+  }
+}

@@ -109,9 +109,6 @@
       "width": { "content": "$3" }, "height": { "content": "$4" }
     }
   },
-  "galleryTitle": { "message": "QR Snip component gallery" },
-  "galleryHero": { "message": "Scanner states" },
-  "galleryDescription": { "message": "Local examples of the result cards shown after a scan." },
   "decoderDiagnosticsSummary": {
     "message": "Decoder: $DURATION$ ms · $WIDTH$ × $HEIGHT$ px",
     "placeholders": {

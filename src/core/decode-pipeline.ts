@@ -1,5 +1,5 @@
 import jsQR from 'jsqr';
-import { MAX_DECODE_DIMENSION, MAX_DECODE_PIXELS } from './decode-limits';
+import { constrainedDimensions, MAX_DECODE_DIMENSION, MAX_DECODE_PIXELS } from './decode';
 
 export type RgbaImage = Readonly<{
   data: Uint8ClampedArray;
@@ -16,7 +16,8 @@ export function decodeRgba(image: RgbaImage): string | null {
 
   let retryImage = image;
   if (image.width * image.height > RETRY_DECODE_PIXELS) {
-    retryImage = scaleToPixelBudget(image, RETRY_DECODE_PIXELS);
+    const size = constrainedDimensions(image.width, image.height, 1, RETRY_DECODE_PIXELS);
+    retryImage = scaleNearestDimensions(image, size.width, size.height);
     const retried = runDecoder(retryImage);
     if (retried) return retried;
   }
@@ -28,8 +29,9 @@ export function decodeRgba(image: RgbaImage): string | null {
   }
 
   if (Math.min(retryImage.width, retryImage.height) >= 320) return null;
-  const enlarged = scaleUpForRetry(retryImage);
-  return enlarged ? runDecoder(enlarged) : null;
+  const size = constrainedDimensions(retryImage.width, retryImage.height, 2);
+  if (size.width === retryImage.width && size.height === retryImage.height) return null;
+  return runDecoder(scaleNearestDimensions(retryImage, size.width, size.height));
 }
 
 function assertImage(image: RgbaImage): void {
@@ -93,27 +95,6 @@ function percentile(histogram: Uint32Array, cutoff: number, descending: boolean)
     if (count >= cutoff) return value;
   }
   return descending ? 255 : 0;
-}
-
-function scaleToPixelBudget(image: RgbaImage, pixelBudget: number): RgbaImage {
-  const scale = Math.sqrt(pixelBudget / (image.width * image.height));
-  return scaleNearestDimensions(
-    image,
-    Math.max(1, Math.floor(image.width * scale)),
-    Math.max(1, Math.floor(image.height * scale)),
-  );
-}
-
-function scaleUpForRetry(image: RgbaImage): RgbaImage | null {
-  const dimensionScale = MAX_DECODE_DIMENSION / Math.max(image.width, image.height);
-  const pixelScale = Math.sqrt(MAX_DECODE_PIXELS / (image.width * image.height));
-  const scale = Math.min(2, dimensionScale, pixelScale);
-  if (scale <= 1) return null;
-  return scaleNearestDimensions(
-    image,
-    Math.max(1, Math.floor(image.width * scale)),
-    Math.max(1, Math.floor(image.height * scale)),
-  );
 }
 
 function scaleNearestDimensions(image: RgbaImage, width: number, height: number): RgbaImage {

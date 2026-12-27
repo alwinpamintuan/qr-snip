@@ -1,10 +1,9 @@
 import type { CompletedDecode } from '../core/decode';
-import { interpretResult } from '../core/interpreters/registry';
+import { interpretResult } from '../core/result';
 import type { PixelCrop } from '../core/selection';
 import type { Settings } from '../core/settings';
-import type { Translator } from '../i18n/messages';
-import type { ResultPresentation } from './result-presentation';
-import { ResultPresenter, type ResultActions } from './result-presenter';
+import type { Translator } from '../core/i18n';
+import { ResultPresenter, type ResultActions, type ResultPresentation } from './result-presenter';
 
 const failureMessages = {
   'image-error': ['captureTitle', 'imageErrorMessage', 'captureHelp'],

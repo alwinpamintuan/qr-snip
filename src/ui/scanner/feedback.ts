@@ -1,5 +1,5 @@
-import type { Translator } from '../../i18n/messages';
-import { createIcon } from '../icons';
+import type { Translator } from '../../core/i18n';
+import { createIcon } from '../components';
 import { reveal } from '../motion';
 
 export class Feedback {

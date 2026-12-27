@@ -2,7 +2,7 @@ import { renderResult } from '../../src/ui/result-card';
 import { ResultPresenter } from '../../src/application/result-presenter';
 import { SNIPPER_STYLES } from '../../src/ui/snipper-styles';
 import type { Settings } from '../../src/core/settings';
-import type { Translator } from '../../src/i18n/messages';
+import type { Translator } from '../../src/core/i18n';
 
 // A non-interactive copy of the actual renderer, isolated from settings page styles.
 export function createPreview(host: HTMLElement, t: Translator) {

@@ -1,10 +1,9 @@
 import englishMessages from '../../public/_locales/en/messages.json';
 import { SnipperApplication } from '../../src/application/snipper-application';
-import type { DecodeOptions, DecodeOutcome, QrDecoder } from '../../src/core/decode';
-import type { PixelCrop } from '../../src/core/selection';
+import type { DecodeOutcome } from '../../src/core/decode';
+import { CropDecoder } from '../../src/decoder/qr-decoder';
 import { DEFAULT_SETTINGS } from '../../src/core/settings';
-import { createI18n, type MessageCatalog } from '../../src/i18n/messages';
-import { copyText } from '../../src/platform/clipboard';
+import { createI18n, type MessageCatalog } from '../../src/core/i18n';
 import { SnipperView } from '../../src/ui/scanner/snipper-view';
 
 type CatalogEntry = Readonly<{
@@ -32,13 +31,15 @@ const catalog: MessageCatalog = {
   },
 };
 
-class DeterministicDecoder implements QrDecoder {
-  async decode(
-    screenshotUrl: string,
-    crop: PixelCrop,
-    signal: AbortSignal,
-    options?: DecodeOptions,
-  ): Promise<DecodeOutcome> {
+const scenarios: Record<string, string> = {
+  'long-link': 'https://tickets.example.org/train?ref=' + '1234567890'.repeat(36) + '&line=A%26B#seat',
+  suspicious: 'http://user:pass@192.168.1.4:8080/path',
+  wifi: '  WIFI:T:WPA;S:Guest network;P:local-secret;H:false;;\n',
+  unsupported: '  ftp://user@example.org\n',
+};
+
+const detector = {
+  async decode(_pixels: ImageData, signal: AbortSignal): Promise<DecodeOutcome> {
     if (query.get('scenario') === 'pending') {
       await new Promise<void>((resolve) => {
         window.addEventListener('finish-decode', () => resolve(), { once: true, signal });
@@ -46,33 +47,12 @@ class DeterministicDecoder implements QrDecoder {
       });
     }
     if (signal.aborted) return { ok: false, reason: 'cancelled' };
-    const diagnostics = options?.captureDiagnostics ? {
-      diagnostics: {
-        previewUrl: screenshotUrl,
-        crop,
-        width: crop.sw,
-        height: crop.sh,
-      },
-    } : {};
     const scenario = query.get('scenario') ?? 'happy';
-    if (scenario === 'not-found') return { ok: false, reason: 'not-found', ...diagnostics };
-    if (scenario === 'long-link') {
-      return { ok: true, value: 'https://tickets.example.org/train?ref=' + '1234567890'.repeat(36) + '&line=A%26B#seat', ...diagnostics };
-    }
-    if (scenario === 'suspicious') {
-      return { ok: true, value: 'http://user:pass@192.168.1.4:8080/path', ...diagnostics };
-    }
-    if (scenario === 'wifi') {
-      return { ok: true, value: '  WIFI:T:WPA;S:Guest network;P:local-secret;H:false;;\n', ...diagnostics };
-    }
-    if (scenario === 'unsupported') {
-      return { ok: true, value: '  ftp://user@example.org\n', ...diagnostics };
-    }
-    return { ok: true, value: 'https://example.com/qr-snip', ...diagnostics };
-  }
-
-  destroy(): void {}
-}
+    if (scenario === 'not-found') return { ok: false, reason: 'not-found' };
+    return { ok: true, value: scenarios[scenario] ?? 'https://example.com/qr-snip' };
+  },
+  destroy() {},
+};
 
 function createScreenshot(): string {
   const canvas = document.createElement('canvas');
@@ -95,8 +75,8 @@ const view = new SnipperView(i18n, 'e2e-harness', 'open');
 const application = new SnipperApplication({
   view,
   t: i18n.t,
-  decoder: new DeterministicDecoder(),
-  copy: (value, signal) => copyText(value, signal, view.copyFallback),
+  decoder: new CropDecoder(() => view.snapshot, detector),
+  copy: view.copy,
   open: async url => {
     messages.push({ type: 'OPEN_RESULT', url });
     state.textContent = JSON.stringify(messages);

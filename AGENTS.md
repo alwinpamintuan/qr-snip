@@ -16,11 +16,10 @@ This guide applies across the repository. QR Snip is a Manifest V3 extension for
 | `entrypoints/background.ts` | Bind extension APIs to the capture handler and validate privileged navigation |
 | `entrypoints/snipper.content.ts` | Build the scanner with its view, decoder, clipboard and messaging adapters once per document |
 | `src/application/` | Capture handshake, scanner lifecycle, result presentation, settings and interfaces for external effects |
-| `src/platform/` | Browser-specific clipboard, toolbar, canvas, worker transport and native QR detection |
-| `src/core/` and `src/security/` | Pure geometry, decoder budgets, interpreters, message guards and link assessment |
-| `src/workers/` | CPU-intensive QR decoding |
-| `src/ui/` | Shared card rendering, styling and motion. Overlay, focus, gestures and placement live in `src/ui/scanner/` |
-| `public/_locales/en/messages.json` and `src/i18n/messages.ts` | Runtime strings and typed keys |
+| `src/decoder/` | Canvas crops, worker and transport, native QR fallback |
+| `src/core/` | Pure geometry, decoder budgets, interpreters, message guards and link assessment |
+| `src/ui/` | Shared card rendering, styling and motion. Clipboard, focus, gestures and placement live in `src/ui/scanner/` |
+| `public/_locales/en/messages.json` and `src/core/i18n.ts` | Runtime strings and typed keys |
 | `wxt.config.ts` and `scripts/manifest-policy.mjs` | Requested permissions and independent checks of the generated manifests |
 
 ## Preserve these behaviors
@@ -35,7 +34,7 @@ This guide applies across the repository. QR Snip is a Manifest V3 extension for
 
 ## Verify and hand off
 
-1. Add a focused regression test for the changed behavior. Use `pnpm check` for types, units and locales. Run `pnpm test:corpus` for pixel or decoder changes.
+1. Add a focused regression test for the changed behavior. Use `pnpm check` for types, units and locales. Run `pnpm test:corpus` for pixel or decoder changes. Keep deterministic inputs in the test and generate images in memory.
 2. Run `pnpm check:full` before submitting code. It builds both browsers and runs manifest, bundle, Firefox lint and Playwright checks. The Firefox harness does not cover installation or injection. Follow [QA](docs/QA.md) for manual checks and state any gaps.
 3. For packaging changes, stage new files before running `pnpm release:verify`. The source archive includes paths from `git ls-files`. Inspect the generated ZIPs locally.
 4. Update affected docs and add user-visible changes to `[Unreleased]` in [CHANGELOG.md](CHANGELOG.md). Review `git diff --cached --check` and the staged diff. Keep commits focused.

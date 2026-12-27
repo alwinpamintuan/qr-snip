@@ -1,9 +1,10 @@
 import { SnipperApplication } from '../src/application/snipper-application';
-import { createCaptureReceiver } from '../src/application/capture-receiver';
-import { createI18n } from '../src/i18n/messages';
+import { createCaptureReceiver } from '../src/application/capture';
+import { createI18n } from '../src/core/i18n';
 import type { OpenResultMessage } from '../src/core/messages';
-import { copyText } from '../src/platform/clipboard';
-import { WorkerQrDecoder } from '../src/platform/decoder/qr-decoder';
+import DecoderWorker from '../src/decoder/qr-decoder.worker.ts?worker&inline';
+import { WorkerClient } from '../src/decoder/worker-client';
+import { CropDecoder } from '../src/decoder/qr-decoder';
 import { SnipperView } from '../src/ui/scanner/snipper-view';
 
 type ContentScriptGlobal = typeof globalThis & {
@@ -21,8 +22,8 @@ export default defineContentScript({
     const app = new SnipperApplication({
       view,
       t: i18n.t,
-      decoder: new WorkerQrDecoder(),
-      copy: (value, signal) => copyText(value, signal, view.copyFallback),
+      decoder: new CropDecoder(() => view.snapshot, new WorkerClient(() => new DecoderWorker())),
+      copy: view.copy,
       open: async url => (await browser.runtime.sendMessage({ type: 'OPEN_RESULT', url } satisfies OpenResultMessage)) === true,
     });
     contentGlobal.__qrSnipApplication = app;

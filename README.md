@@ -47,7 +47,7 @@ The only permissions are `activeTab` for temporary access, `scripting` for the o
 
 - Zoom in on small codes. Pause video on a sharp frame. Keep other codes outside the box.
 - Browser settings and extension stores can block capture. Hover over the toolbar warning for guidance. Protected video can appear blank.
-- **Tested** designs include square modules, inverted and high-contrast colors, 90° rotation, blur, resampling and partial occlusion. The [fixture corpus](tests/fixtures/qr/manifest.json) covers QR versions 1, 5, 10, 20 and 40, all four error correction levels and screen composites up to 4K.
+- **Tested** designs include square modules, inverted and high-contrast colors, 90° rotation, blur, resampling and partial occlusion. The [fixture corpus](tests/fixture-corpus.test.ts) covers QR versions 1, 5, 10, 20 and 40, all four error correction levels and screen composites up to 4K.
 - **Best effort** includes logos, gradients, rounded or dotted modules, transparency, skew and heavy compression. **Unsupported** formats include Micro QR, rMQR, Data Matrix, Aztec, PDF417 and linear barcodes.
 
 ## Build from source

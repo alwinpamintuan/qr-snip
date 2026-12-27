@@ -1,5 +1,9 @@
-import { acknowledgesCapture, type ProbeContentMessage, type StartCaptureMessage } from '../core/messages';
+import {
+  acknowledgesCapture, isProbeContentMessage, isStartCaptureMessage,
+  type CaptureAcknowledgment, type ProbeContentMessage, type StartCaptureMessage,
+} from '../core/messages';
 import type { Settings } from '../core/settings';
+import type { SnipperApplication } from './snipper-application';
 
 export type ActivationFailure =
   | 'restricted-page'
@@ -88,4 +92,25 @@ function categorizeApiError(error: unknown, fallback: ActivationFailure): Activa
   if (message.includes('permission') || message.includes('active tab')) return 'permission-expired';
   if (message.includes('cannot access') || message.includes('restricted')) return 'restricted-page';
   return fallback;
+}
+
+// A reload or restored page can share the previous URL. Accept only this document's latest probe.
+export function createCaptureReceiver(app: Pick<SnipperApplication, 'active' | 'start'>) {
+  let pendingId: string | undefined;
+  return {
+    reset() {
+      pendingId = undefined;
+    },
+    receive(message: unknown) {
+      if (isProbeContentMessage(message)) {
+        if (app.active) return Promise.resolve('active');
+        pendingId = message.invocationId;
+        return Promise.resolve('idle');
+      }
+      if (!isStartCaptureMessage(message) || message.invocationId !== pendingId || app.active) return undefined;
+      pendingId = undefined;
+      app.start(message.screenshotUrl, message.settings);
+      return Promise.resolve({ started: true, invocationId: message.invocationId } satisfies CaptureAcknowledgment);
+    },
+  };
 }

@@ -14,6 +14,8 @@ Notable changes to QR Snip are documented here. The project follows [Semantic Ve
 
 ### Changed
 
+- Reuse the frozen image for each selection and retry. Remove the developer gallery from the installed extension.
+- Clean up unexpected fields when loading stored preferences.
 - Verify permissions and Firefox data collection declarations in both build folders and packaged browser ZIPs.
 
 ## [0.3.2] - 2026-12-13

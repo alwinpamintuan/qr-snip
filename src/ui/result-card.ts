@@ -1,8 +1,7 @@
-import { createActionButton, createIconButton } from './components';
-import { createIcon, type IconName } from './icons';
+import { createActionButton, createIconButton, createIcon, type IconName } from './components';
 import { resizeDisclosure, reveal } from './motion';
-import type { Translator } from '../i18n/messages';
-import type { ResultPresentation, SummaryFieldPresentation } from '../application/result-presentation';
+import type { Translator } from '../core/i18n';
+import type { ResultPresentation, SummaryFieldPresentation } from '../application/result-presenter';
 
 function element<K extends keyof HTMLElementTagNameMap>(tag: K, className: string, text?: string) {
   const item = document.createElement(tag);

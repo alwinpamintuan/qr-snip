@@ -1,7 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
-import { SnipperApplication } from '../src/application/snipper-application';
-import type { ScannerView } from '../src/application/scanner-view';
-import type { ResultPresentation } from '../src/application/result-presentation';
+import { SnipperApplication, type ScannerView } from '../src/application/snipper-application';
+import type { ResultPresentation } from '../src/application/result-presenter';
 import type { DecodeOutcome, QrDecoder } from '../src/core/decode';
 import { DEFAULT_SETTINGS, type Settings } from '../src/core/settings';
 
@@ -47,8 +46,7 @@ describe('scanner lifecycle', () => {
     events.onReady();
     events.onSelect(crop);
     events.onSelect(crop);
-    expect(decoder.decode).toHaveBeenCalledExactlyOnceWith('frame', crop, expect.any(AbortSignal),
-      { captureDiagnostics: false });
+    expect(decoder.decode).toHaveBeenCalledExactlyOnceWith(crop, expect.any(AbortSignal), false);
     await vi.waitFor(() => expect(view.showResult).toHaveBeenCalledOnce());
     events.onSelect(crop);
     expect(decoder.decode).toHaveBeenCalledOnce();
@@ -61,7 +59,7 @@ describe('scanner lifecycle', () => {
     events.onReady();
     events.onSelect(crop);
     events.onClose(false);
-    expect(decoder.decode.mock.calls[0]![2].aborted).toBe(true);
+    expect(decoder.decode.mock.calls[0]![1].aborted).toBe(true);
     expect(decoder.destroy).toHaveBeenCalledOnce();
     app.start('another frame');
     events.onReady();
@@ -120,6 +118,17 @@ describe('scanner lifecycle', () => {
     expect(view.select).toHaveBeenCalledTimes(2);
     expect(view.unmount).not.toHaveBeenCalled();
     expect(view.showCopied).not.toHaveBeenCalled();
+  });
+
+  it('limits a long preview while copying the entire unmodified value', async () => {
+    const { review, decoder, copy } = scanner();
+    const value = '  ' + 'x'.repeat(20_000) + '\n';
+    decoder.decode.mockResolvedValueOnce({ ok: true, value });
+    const result = await review();
+    expect(result.value.length).toBeLessThan(value.length);
+    expect(result.value).toContain('displayLimitedNotice');
+    action(result, 'copy')();
+    expect(copy).toHaveBeenCalledWith(value, expect.any(AbortSignal));
   });
 
   it('can retry a failed open without losing the current review', async () => {

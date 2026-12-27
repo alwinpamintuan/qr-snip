@@ -1,8 +1,8 @@
-import { DEFAULT_SETTINGS, isSettings, migrateSettings, type Settings } from '../core/settings';
+import { isSettings, migrateSettings, type Settings } from '../core/settings';
 
-export const SETTINGS_STORAGE_KEY = 'settings';
+const SETTINGS_STORAGE_KEY = 'settings';
 
-export type SettingsStorage = Readonly<{
+type SettingsStorage = Readonly<{
   get: (key: string) => Promise<Record<string, unknown>>;
   set: (items: Record<string, unknown>) => Promise<void>;
 }>;
@@ -17,9 +17,4 @@ export async function loadSettings(storage: SettingsStorage): Promise<Settings> 
 
 export async function saveSettings(storage: SettingsStorage, settings: Settings): Promise<void> {
   await storage.set({ [SETTINGS_STORAGE_KEY]: settings });
-}
-
-export async function resetSettings(storage: SettingsStorage): Promise<Settings> {
-  await saveSettings(storage, DEFAULT_SETTINGS);
-  return DEFAULT_SETTINGS;
 }
