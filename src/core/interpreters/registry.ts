@@ -1,6 +1,7 @@
 import { MAX_PAYLOAD_LENGTH, normalizePayload, parseDestination, payloadHasUnsafeControls } from '../result';
 import type { InterpretedResult, ResultInterpreter } from './contract';
-import { calendarInterpreter, geoInterpreter, vcardInterpreter, wifiInterpreter } from './structured';
+import { calendarInterpreter, geoInterpreter, vcardInterpreter } from './structured';
+import { wifiInterpreter } from './wifi';
 
 export const RESULT_INTERPRETERS: readonly ResultInterpreter[] = Object.freeze([
   wifiInterpreter,

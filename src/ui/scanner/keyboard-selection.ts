@@ -5,7 +5,7 @@ import {
   KEYBOARD_SELECTION_STEP,
   type SelectionBounds,
   type SelectionRect,
-} from '../core/selection';
+} from '../../core/selection';
 
 export type KeyboardSelectionCallbacks = Readonly<{
   onChange: (selection: SelectionRect) => void;

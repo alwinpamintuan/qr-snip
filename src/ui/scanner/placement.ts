@@ -1,4 +1,4 @@
-import type { SelectionRect } from '../core/selection';
+import type { SelectionRect } from '../../core/selection';
 
 type Size = Readonly<{ width: number; height: number }>;
 

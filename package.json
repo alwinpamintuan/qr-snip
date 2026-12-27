@@ -24,7 +24,7 @@
     "locales:check": "node scripts/assert-locales.mjs",
     "zip": "wxt zip",
     "zip:firefox": "wxt zip -b firefox --mv3",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.application.json",
     "test": "vitest run",
     "test:unit": "vitest run --exclude tests/fixture-corpus.test.ts",
     "test:corpus": "vitest run tests/fixture-corpus.test.ts",

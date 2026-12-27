@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { KeyboardSelection } from '../src/ui/keyboard-selection';
+import { KeyboardSelection } from '../src/ui/scanner/keyboard-selection';
 
 function keyEvent(key: string, options: Readonly<{ altKey?: boolean; shiftKey?: boolean }> = {}): KeyboardEvent {
   return { key, altKey: options.altKey ?? false, shiftKey: options.shiftKey ?? false } as KeyboardEvent;

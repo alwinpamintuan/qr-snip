@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { interpretResult, RESULT_INTERPRETERS } from '../src/core/interpreters/registry';
-import { maskWifiPassword } from '../src/core/interpreters/structured';
+import { maskWifiPassword } from '../src/core/interpreters/wifi';
 
 describe('result interpreter registry', () => {
   it('recognizes structured data before looking for destinations', () => {

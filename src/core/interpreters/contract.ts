@@ -1,5 +1,3 @@
-export type ResultKind = 'url' | 'email' | 'phone' | 'wifi' | 'contact' | 'calendar' | 'geo' | 'text';
-
 export type ResultFieldLabel =
   | 'networkName' | 'security' | 'hiddenNetwork' | 'credentials'
   | 'name' | 'organization' | 'email' | 'phone'
@@ -12,14 +10,21 @@ export type ResultField = Readonly<{
   sensitive?: boolean;
 }>;
 
-export type InterpretedResult = Readonly<{
-  value: string;
-  kind: ResultKind;
-  openUrl?: string;
-  fields?: readonly ResultField[];
+export type Destination = Readonly<{
+  kind: 'url' | 'email' | 'phone';
+  openUrl: string;
+  fields?: never;
 }>;
+
+type Interpretation =
+  | Destination
+  | Readonly<{ kind: 'wifi' | 'contact' | 'calendar' | 'geo'; fields: readonly ResultField[]; openUrl?: never }>
+  | Readonly<{ kind: 'text'; fields?: never; openUrl?: never }>;
+
+export type InterpretedResult = Readonly<Interpretation & { value: string }>;
+export type ResultKind = InterpretedResult['kind'];
 
 export interface ResultInterpreter {
   readonly id: string;
-  interpret(payload: string): Omit<InterpretedResult, 'value'> | null;
+  interpret(payload: string): Interpretation | null;
 }

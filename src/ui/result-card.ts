@@ -2,52 +2,7 @@ import { createActionButton, createIconButton } from './components';
 import { createIcon, type IconName } from './icons';
 import { resizeDisclosure, reveal } from './motion';
 import type { Translator } from '../i18n/messages';
-
-export type ResultAction = Readonly<{
-  label: string;
-  icon?: IconName;
-  filled?: boolean;
-  onSelect: () => void;
-}>;
-
-export type SecurityReviewPresentation = Readonly<{
-  summary: string;
-  resolvedDestination?: string;
-  warnings: readonly string[];
-  copyNotice?: string;
-  disclaimer: string;
-}>;
-
-export type ResultPresentation = Readonly<{
-  title: string;
-  subtitle: string;
-  value: string;
-  review?: SecurityReviewPresentation;
-  destination?: URL;
-  expanded?: boolean;
-  confirm?: boolean;
-  hostname?: Readonly<{ ascii: string; unicode: string }>;
-  isWarning: boolean;
-  diagnostics?: Readonly<{
-    summary: string;
-    previewUrl?: string;
-    previewAlt: string;
-  }>;
-  summary?: readonly SummaryFieldPresentation[];
-  actions: readonly ResultAction[];
-}>;
-
-export type SummaryFieldPresentation = Readonly<{
-  label: string;
-  value: string;
-  sensitive?: Readonly<{
-    hiddenLabel: string;
-    revealLabel: string;
-    hideLabel: string;
-    copyLabel: string;
-    onCopy: () => void;
-  }>;
-}>;
+import type { ResultPresentation, SummaryFieldPresentation } from '../application/result-presentation';
 
 function element<K extends keyof HTMLElementTagNameMap>(tag: K, className: string, text?: string) {
   const item = document.createElement(tag);
@@ -98,59 +53,7 @@ export function renderResult(card: HTMLElement, result: ResultPresentation, t: T
     });
     card.append(disclosure);
   } else if (result.value) card.append(row);
-  if (hostname) {
-    const panel = element('div', 'review-panel');
-    const details = element('div', 'security-review');
-    details.id = 'qr-details';
-    details.hidden = !result.expanded;
-    const toggle = createActionButton(review ? result.subtitle : t('detailsAction'), 'text', () => {
-      resizeDisclosure(panel, () => {
-        details.hidden = !details.hidden;
-        toggle.setAttribute('aria-expanded', String(!details.hidden));
-      });
-      if (!details.hidden) reveal(details);
-    });
-    toggle.append(createIcon('down'));
-    toggle.setAttribute('aria-expanded', String(!details.hidden));
-    toggle.setAttribute('aria-controls', details.id);
-    row.append(toggle);
-
-    if (review) {
-      const message = element('p', 'warning-summary', review.summary);
-      message.id = 'risk-summary';
-      panel.append(message);
-      if (hostname.ascii !== hostname.unicode) {
-        const unicode = element('bdi', 'unicode-host', hostname.unicode);
-        details.append(unicode);
-      }
-      if (review.resolvedDestination) {
-        const resolved = element('div', 'resolved', review.resolvedDestination);
-        resolved.dir = 'ltr';
-        details.append(element('strong', '', t('resolvedDestinationLabel')), resolved);
-      }
-      const risks = element('ul', 'risk-list');
-      risks.append(...review.warnings.map((message) => element('li', '', message)));
-      details.append(risks, element('p', 'disclaimer', review.disclaimer));
-      if (review.copyNotice) details.append(element('strong', '', review.copyNotice));
-    } else {
-      if (result.destination) {
-        const { origin, pathname, search, hash } = result.destination;
-        const fields = [
-          { label: t('destinationLabel'), value: origin },
-          { label: t('pathLabel'), value: pathname },
-          // Keep encoded delimiters intact and separate only literal query fields.
-          { label: t('queryLabel'), value: search.slice(1).split('&').join('\n') },
-          { label: t('fragmentLabel'), value: hash },
-        ];
-        const list = element('dl', 'result-summary');
-        list.append(...fields.filter((item) => item.value).map(createSummaryRow));
-        details.append(list);
-      }
-      details.append(element('p', 'disclaimer', t('inspectHint')));
-    }
-    panel.append(details);
-    card.append(panel);
-  }
+  if (hostname) card.append(createLinkPanel(row, result, t));
   if (diagnostics) {
     const figure = element('figure', 'decoder-diagnostics');
     if (diagnostics.previewUrl) {
@@ -165,19 +68,76 @@ export function renderResult(card: HTMLElement, result: ResultPresentation, t: T
   card.append(createActions(result, t));
 }
 
+function createLinkPanel(row: HTMLElement, result: ResultPresentation, t: Translator): HTMLElement {
+  const { hostname, review } = result;
+  const panel = element('div', 'review-panel');
+  const details = element('div', 'security-review');
+  details.id = 'qr-details';
+  details.hidden = !result.expanded;
+  const toggle = createActionButton(review ? result.subtitle : t('detailsAction'), 'text', () => {
+    resizeDisclosure(panel, () => {
+      details.hidden = !details.hidden;
+      toggle.setAttribute('aria-expanded', String(!details.hidden));
+    });
+    if (!details.hidden) reveal(details);
+  });
+  toggle.append(createIcon('down'));
+  toggle.setAttribute('aria-expanded', String(!details.hidden));
+  toggle.setAttribute('aria-controls', details.id);
+  row.append(toggle);
+
+  if (review) {
+    const message = element('p', 'warning-summary', review.summary);
+    message.id = 'risk-summary';
+    panel.append(message);
+    if (hostname && hostname.ascii !== hostname.unicode) {
+      const unicode = element('bdi', 'unicode-host', hostname.unicode);
+      details.append(unicode);
+    }
+    if (review.resolvedDestination) {
+      const resolved = element('div', 'resolved', review.resolvedDestination);
+      resolved.dir = 'ltr';
+      details.append(element('strong', '', t('resolvedDestinationLabel')), resolved);
+    }
+    const risks = element('ul', 'risk-list');
+    risks.append(...review.warnings.map((message) => element('li', '', message)));
+    details.append(risks, element('p', 'disclaimer', review.disclaimer));
+    if (review.copyNotice) details.append(element('strong', '', review.copyNotice));
+  } else {
+    if (result.destination) {
+      const { origin, pathname, search, hash } = result.destination;
+      const fields = [
+        { label: t('destinationLabel'), value: origin },
+        { label: t('pathLabel'), value: pathname },
+        // Keep encoded delimiters intact and separate only literal query fields.
+        { label: t('queryLabel'), value: search.slice(1).split('&').join('\n') },
+        { label: t('fragmentLabel'), value: hash },
+      ];
+      const list = element('dl', 'result-summary');
+      list.append(...fields.filter((item) => item.value).map(createSummaryRow));
+      details.append(list);
+    }
+    details.append(element('p', 'disclaimer', t('inspectHint')));
+  }
+  panel.append(details);
+  return panel;
+}
+
+const actionIcons = { scan: 'refresh', open: 'open', copy: 'copy', close: undefined } as const;
+
 function createActions(result: ResultPresentation, t: Translator): HTMLElement {
   const { review } = result;
   const actions = element('div', 'result-actions');
   const buttons = result.actions.map((action) => {
-    if (review && action.icon === 'refresh') {
+    if (review && action.kind === 'scan') {
       const scan = createIconButton(action.label, 'refresh', 'rescan');
       scan.title = action.label;
       scan.addEventListener('click', action.onSelect);
       return scan;
     }
-    const kind = action.filled ? 'filled' : action.icon === 'copy' ? 'tonal' : 'text';
+    const kind = action.filled ? 'filled' : action.kind === 'copy' ? 'tonal' : 'text';
     const button = createActionButton(action.label, kind, () => {
-      if (!result.confirm || action.icon !== 'open') return action.onSelect();
+      if (!result.confirm || action.kind !== 'open') return action.onSelect();
       const cancel = createActionButton(t('cancelAction'), 'tonal', () => {
         actions.replaceChildren(...buttons);
         button.focus();
@@ -187,9 +147,9 @@ function createActions(result: ResultPresentation, t: Translator): HTMLElement {
         createActionButton(action.label, review ? 'text' : 'filled', action.onSelect, 'open'));
       cancel.focus();
       reveal(actions);
-    }, action.icon);
-    if (review && action.filled) button.dataset.action = 'dismiss';
-    if (action.icon === 'copy') {
+    }, actionIcons[action.kind]);
+    if (review && action.kind === 'close') button.dataset.action = 'dismiss';
+    if (action.kind === 'copy') {
       button.dataset.action = 'copy';
       button.setAttribute('aria-label', action.label);
       button.title = action.label;

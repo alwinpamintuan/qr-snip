@@ -4,7 +4,8 @@ import type { DecodeOptions, DecodeOutcome, QrDecoder } from '../../src/core/dec
 import type { PixelCrop } from '../../src/core/selection';
 import { DEFAULT_SETTINGS } from '../../src/core/settings';
 import { createI18n, type MessageCatalog } from '../../src/i18n/messages';
-import { SnipperView } from '../../src/ui/snipper-view';
+import { copyText } from '../../src/platform/clipboard';
+import { SnipperView } from '../../src/ui/scanner/snipper-view';
 
 type CatalogEntry = Readonly<{
   message: string;
@@ -30,18 +31,6 @@ const catalog: MessageCatalog = {
     return query.get('pseudo') === 'long' ? `⟦${message} · extended localized words⟧` : message;
   },
 };
-
-const browserMock = {
-  runtime: {
-    id: 'e2e-harness',
-    sendMessage: async (message: unknown) => {
-      messages.push(message);
-      state.textContent = JSON.stringify(messages);
-      return query.get('open') !== 'fail';
-    },
-  },
-};
-(globalThis as unknown as { browser: typeof browserMock }).browser = browserMock;
 
 class DeterministicDecoder implements QrDecoder {
   async decode(
@@ -102,7 +91,18 @@ function createScreenshot(): string {
 }
 
 const i18n = createI18n(catalog);
-const application = new SnipperApplication(new SnipperView(i18n, 'open'), i18n.t, new DeterministicDecoder());
+const view = new SnipperView(i18n, 'e2e-harness', 'open');
+const application = new SnipperApplication({
+  view,
+  t: i18n.t,
+  decoder: new DeterministicDecoder(),
+  copy: (value, signal) => copyText(value, signal, view.copyFallback),
+  open: async url => {
+    messages.push({ type: 'OPEN_RESULT', url });
+    state.textContent = JSON.stringify(messages);
+    return query.get('open') !== 'fail';
+  },
+});
 application.start(createScreenshot(), {
   ...DEFAULT_SETTINGS,
   showDetails: query.has('expanded'),

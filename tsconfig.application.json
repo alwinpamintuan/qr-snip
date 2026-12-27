@@ -1,0 +1,15 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "composite": true,
+    "tsBuildInfoFile": "./.wxt/application.tsbuildinfo",
+    "lib": ["ES2023", "WebWorker"],
+    "types": []
+  },
+  "include": [
+    "src/application/**/*.ts",
+    "src/core/**/*.ts",
+    "src/security/**/*.ts",
+    "src/i18n/**/*.ts"
+  ]
+}

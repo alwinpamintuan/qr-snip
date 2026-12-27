@@ -1,13 +1,13 @@
 import { displayPayload, MAX_DISPLAY_PAYLOAD_LENGTH } from '../core/result';
-import { maskWifiPassword } from '../core/interpreters/structured';
+import { maskWifiPassword } from '../core/interpreters/wifi';
 import type { InterpretedResult, ResultField, ResultFieldLabel, ResultKind } from '../core/interpreters/contract';
 import type { MessageKey, Translator } from '../i18n/messages';
 import { assessLinkSecurity, displayAddress, type LinkRisk, type LinkSecurityAssessment } from '../security/link-security';
-import { toUnicode } from 'punycode';
+import { toUnicode } from 'punycode/';
 import type { Settings } from '../core/settings';
-import type { ResultPresentation, SummaryFieldPresentation } from '../ui/result-card';
+import type { ResultPresentation, SummaryFieldPresentation } from './result-presentation';
 
-type ResultActions = Readonly<{
+export type ResultActions = Readonly<{
   copy: (value: string, passwordOnly?: boolean) => void;
   open: (url: string) => void;
   scan: () => void;
@@ -44,11 +44,11 @@ export class ResultPresenter {
       } : {}),
       isWarning: false,
       actions: [
-        { label: this.t('scanAnotherAction'), icon: 'refresh', onSelect: this.actions.scan },
-        { label: this.t('copyAction'), icon: 'copy', onSelect: () => this.actions.copy(result.value) },
+        { label: this.t('scanAnotherAction'), kind: 'scan', onSelect: this.actions.scan },
+        { label: this.t('copyAction'), kind: 'copy', onSelect: () => this.actions.copy(result.value) },
         ...(url ? [{
           label: result.kind === 'url' ? this.t('openLinkAction') : this.t('openAction'),
-          icon: 'open' as const,
+          kind: 'open' as const,
           filled: true,
           onSelect: () => this.actions.open(url),
         }] : []),
@@ -85,10 +85,10 @@ export class ResultPresenter {
       hostname: assessment.hostname,
       isWarning: true,
       actions: [
-        { label: this.t('scanAnotherAction'), icon: 'refresh', onSelect: this.actions.scan },
-        { label: this.t('openAnywayAction'), icon: 'open', onSelect: () => this.actions.open(url) },
-        { label: this.t('copyLink'), icon: 'copy', onSelect: () => this.actions.copy(value) },
-        { label: this.t('closeAction'), filled: true, onSelect: this.actions.close },
+        { label: this.t('scanAnotherAction'), kind: 'scan', onSelect: this.actions.scan },
+        { label: this.t('openAnywayAction'), kind: 'open', onSelect: () => this.actions.open(url) },
+        { label: this.t('copyLink'), kind: 'copy', onSelect: () => this.actions.copy(value) },
+        { label: this.t('closeAction'), kind: 'close', filled: true, onSelect: this.actions.close },
       ],
     };
   }

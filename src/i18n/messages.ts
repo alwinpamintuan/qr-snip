@@ -46,7 +46,7 @@ export type MessageSubstitutions = string | readonly string[];
 export type Translator = (key: MessageKey, substitutions?: MessageSubstitutions) => string;
 
 export type MessageCatalog = Readonly<{
-  getMessage: (key: string, substitutions?: string | string[]) => string;
+  getMessage(key: MessageKey | '@@bidi_dir', substitutions?: string | string[]): string;
 }>;
 
 export type I18n = Readonly<{
@@ -54,15 +54,14 @@ export type I18n = Readonly<{
   t: Translator;
 }>;
 
-export function createI18n(catalog: MessageCatalog | typeof browser.i18n): I18n {
-  const getMessage = catalog.getMessage.bind(catalog) as MessageCatalog['getMessage'];
+export function createI18n(catalog: MessageCatalog): I18n {
   return {
-    direction: getMessage('@@bidi_dir') === 'rtl' ? 'rtl' : 'ltr',
+    direction: catalog.getMessage('@@bidi_dir') === 'rtl' ? 'rtl' : 'ltr',
     t: (key, substitutions) => {
       const normalized = typeof substitutions === 'string'
         ? substitutions
         : substitutions === undefined ? undefined : [...substitutions];
-      const message = getMessage(key, normalized);
+      const message = catalog.getMessage(key, normalized);
       if (!message) throw new Error(`Missing localized message: ${key}`);
       return message;
     },

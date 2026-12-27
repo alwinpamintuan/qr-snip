@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { placeResult } from '../src/ui/placement';
+import { placeResult } from '../src/ui/scanner/placement';
 
 describe('result placement', () => {
   const viewport = { width: 1000, height: 700 };

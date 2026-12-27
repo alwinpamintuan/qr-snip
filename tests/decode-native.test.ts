@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { decodeWithNativeDetector } from '../src/core/decode';
+import { decodeWithNativeDetector } from '../src/platform/decoder/native-detector';
 
 const pixels = {
   data: new Uint8ClampedArray(16),

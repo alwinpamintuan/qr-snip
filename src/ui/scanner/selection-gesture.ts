@@ -4,7 +4,7 @@ import {
   rectFromPoints,
   type Point,
   type SelectionRect,
-} from '../core/selection';
+} from '../../core/selection';
 
 export type SelectionGestureCallbacks = Readonly<{
   onStart?: (selection: SelectionRect) => void;

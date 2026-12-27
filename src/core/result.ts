@@ -1,3 +1,5 @@
+import type { Destination } from './interpreters/contract';
+
 export const MAX_DISPLAY_PAYLOAD_LENGTH = 16_384;
 export const MAX_PAYLOAD_LENGTH = 1_000_000;
 
@@ -5,8 +7,6 @@ const CONTROL_CHARACTER_PATTERN = /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F
 const NAVIGATION_CONTROLS = /[\p{Cc}\p{Bidi_Control}\p{Zl}\p{Zp}]/u;
 const EMAIL = /^[^\s@:/\\?#,;<>]+@[\p{L}\p{M}\d-]+(?:\.[\p{L}\p{M}\d-]+)+$/u;
 const PHONE = /^\+?[\d ().-]+$/;
-
-type Destination = Readonly<{ kind: 'url' | 'email' | 'phone'; openUrl: string }>;
 
 /** Parse the exact destination used for both review and browser handoff. */
 export function parseDestination(value: string): Destination | null {
