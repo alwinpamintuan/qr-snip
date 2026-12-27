@@ -1,96 +1,70 @@
-import {
-  clampPoint,
-  isUsableSelection,
-  rectFromPoints,
-  type Point,
-  type SelectionRect,
-} from '../../core/selection';
+import { clampPoint, isUsableSelection, rectFromPoints, type Point, type SelectionRect } from '../../core/selection';
 
-type SelectionGestureCallbacks = Readonly<{
-  onStart: () => void;
-  onChange: (selection: SelectionRect) => void;
-  onComplete: (selection: SelectionRect) => void;
-  onInvalid: () => void;
-}>;
+type Drag = {
+  id: number;
+  start: Point;
+  end: Point;
+  frame: number | undefined;
+};
 
-export class SelectionGesture {
-  private dragStart: Point | null = null;
-  private activePointerId: number | null = null;
-  private pendingSelection: SelectionRect | null = null;
-  private changeFrame: number | null = null;
+type GestureHandlers = {
+  onStart(): boolean;
+  onChange(rect: SelectionRect): void;
+  onComplete(rect: SelectionRect): void;
+  onInvalid(): void;
+};
 
-  constructor(
-    private readonly surface: HTMLElement,
-    private readonly callbacks: SelectionGestureCallbacks,
-  ) {}
+function position(event: PointerEvent): Point {
+  return clampPoint({ x: event.clientX, y: event.clientY }, innerWidth, innerHeight);
+}
 
-  attach(): void {
-    this.surface.addEventListener('pointerdown', this.onPointerDown);
-    this.surface.addEventListener('pointermove', this.onPointerMove);
-    this.surface.addEventListener('pointerup', this.onPointerUp);
-    this.surface.addEventListener('pointercancel', this.onPointerCancel);
-    this.surface.addEventListener('lostpointercapture', this.onPointerCancel);
+export function bindSelectionGesture(surface: HTMLElement, signal: AbortSignal, handlers: GestureHandlers) {
+  let drag: Drag | undefined;
+
+  function cancel() {
+    if (!drag) return;
+    const { id, frame } = drag;
+    drag = undefined;
+    if (frame !== undefined) cancelAnimationFrame(frame);
+    if (surface.hasPointerCapture(id)) surface.releasePointerCapture(id);
   }
 
-  detach(): void {
-    this.surface.removeEventListener('pointerdown', this.onPointerDown);
-    this.surface.removeEventListener('pointermove', this.onPointerMove);
-    this.surface.removeEventListener('pointerup', this.onPointerUp);
-    this.surface.removeEventListener('pointercancel', this.onPointerCancel);
-    this.surface.removeEventListener('lostpointercapture', this.onPointerCancel);
-    this.cancel();
-  }
-
-  cancel(): void {
-    if (this.changeFrame !== null) cancelAnimationFrame(this.changeFrame);
-    this.dragStart = null;
-    this.activePointerId = null;
-    this.pendingSelection = null;
-    this.changeFrame = null;
-  }
-
-  private readonly onPointerDown = (event: PointerEvent): void => {
-    if (this.activePointerId !== null) return;
+  surface.addEventListener('pointerdown', event => {
+    if (drag || event.button !== 0) return;
     const origin = event.composedPath()[0];
-    if (event.button !== 0 || (origin instanceof Element && origin.closest('button, .result-card'))) return;
+    if (origin instanceof Element && origin.closest('button, .result-card')) return;
+    if (!handlers.onStart()) return;
+    const start = position(event);
+    drag = { id: event.pointerId, start, end: start, frame: undefined };
+    surface.setPointerCapture(drag.id);
+    handlers.onChange(rectFromPoints(start, start));
+  }, { signal });
 
-    this.dragStart = this.pointFromEvent(event);
-    this.activePointerId = event.pointerId;
-    this.surface.setPointerCapture(event.pointerId);
-    const selection = rectFromPoints(this.dragStart, this.dragStart);
-    this.callbacks.onStart();
-    this.callbacks.onChange(selection);
-  };
-
-  private readonly onPointerMove = (event: PointerEvent): void => {
-    if (this.dragStart === null || this.activePointerId !== event.pointerId) return;
-    this.pendingSelection = rectFromPoints(this.dragStart, this.pointFromEvent(event));
-    this.changeFrame ??= requestAnimationFrame(() => {
-      const selection = this.pendingSelection;
-      this.pendingSelection = null;
-      this.changeFrame = null;
-      if (selection) this.callbacks.onChange(selection);
+  surface.addEventListener('pointermove', event => {
+    if (drag?.id !== event.pointerId) return;
+    drag.end = position(event);
+    drag.frame ??= requestAnimationFrame(() => {
+      if (!drag) return;
+      drag.frame = undefined;
+      handlers.onChange(rectFromPoints(drag.start, drag.end));
     });
-  };
+  }, { signal });
 
-  private readonly onPointerUp = (event: PointerEvent): void => {
-    if (this.dragStart === null || this.activePointerId !== event.pointerId) return;
-    const selection = rectFromPoints(this.dragStart, this.pointFromEvent(event));
-    this.cancel();
-    this.callbacks.onChange(selection);
-    if (this.surface.hasPointerCapture(event.pointerId)) this.surface.releasePointerCapture(event.pointerId);
+  surface.addEventListener('pointerup', event => {
+    if (drag?.id !== event.pointerId) return;
+    const rect = rectFromPoints(drag.start, position(event));
+    cancel();
+    handlers.onChange(rect);
+    if (isUsableSelection(rect)) handlers.onComplete(rect);
+    else handlers.onInvalid();
+  }, { signal });
 
-    if (isUsableSelection(selection)) this.callbacks.onComplete(selection);
-    else this.callbacks.onInvalid();
-  };
-
-  private readonly onPointerCancel = (event: PointerEvent): void => {
-    if (event.pointerId !== this.activePointerId) return;
-    this.cancel();
-    this.callbacks.onInvalid();
-  };
-
-  private pointFromEvent(event: PointerEvent): Point {
-    return clampPoint({ x: event.clientX, y: event.clientY }, window.innerWidth, window.innerHeight);
+  function interrupt(event: PointerEvent) {
+    if (drag?.id !== event.pointerId) return;
+    cancel();
+    handlers.onInvalid();
   }
+  surface.addEventListener('pointercancel', interrupt, { signal });
+  surface.addEventListener('lostpointercapture', interrupt, { signal });
+  return cancel;
 }

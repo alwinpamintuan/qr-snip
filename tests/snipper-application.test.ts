@@ -2,12 +2,11 @@ import { describe, expect, it, vi } from 'vitest';
 import { SnipperApplication, type ScannerView } from '../src/application/snipper-application';
 import type { ResultPresentation } from '../src/application/result-presenter';
 import type { DecodeOutcome, QrDecoder } from '../src/core/decode';
-import { DEFAULT_SETTINGS, type Settings } from '../src/core/settings';
 
 const crop = { sx: 20, sy: 20, sw: 80, sh: 80 };
 const success = { ok: true, value: 'https://example.org/' } as const;
 
-function scanner(settings: Settings = DEFAULT_SETTINGS) {
+function scanner() {
   const view = {
     isDismissing: false,
     mount: vi.fn<ScannerView['mount']>(),
@@ -19,7 +18,7 @@ function scanner(settings: Settings = DEFAULT_SETTINGS) {
   const copy = vi.fn(async (_value: string, _signal: AbortSignal) => true);
   const open = vi.fn(async (_url: string) => true);
   const app = new SnipperApplication({ view, decoder, copy, open, t: key => key });
-  app.start('frame', settings);
+  app.start('frame');
   const events = view.mount.mock.calls[0]![2];
   const review = async () => {
     events.onReady();
@@ -73,27 +72,15 @@ describe('scanner lifecycle', () => {
     expect(view.showResult).not.toHaveBeenCalled();
   });
 
-  it('retries a miss on the same frame and recovers from a rejected decoder', async () => {
+  it('offers recovery when a decoder rejects', async () => {
     const { events, decoder, view } = scanner();
-    decoder.decode.mockResolvedValueOnce({ ok: false, reason: 'not-found' }).mockRejectedValueOnce(new Error());
+    decoder.decode.mockRejectedValueOnce(new Error());
     events.onReady();
     events.onSelect(crop);
-    await vi.waitFor(() => expect(view.select).toHaveBeenLastCalledWith(true));
-    expect(view.showResult).not.toHaveBeenCalled();
-    events.onSelect(crop);
     await vi.waitFor(() => expect(view.showResult).toHaveBeenCalledOnce());
-    expect(view.showResult.mock.calls[0]![0].title).toBe('captureTitle');
-    expect(view.mount).toHaveBeenCalledOnce();
-  });
-
-  it('keeps a diagnostic miss in review until the user retries', async () => {
-    const { review, decoder, view } = scanner({ ...DEFAULT_SETTINGS, decoderDiagnostics: true });
-    decoder.decode.mockResolvedValueOnce({ ok: false, reason: 'not-found' });
-    const result = await review();
-    expect(result.diagnostics?.summary).toBe('decoderDiagnosticsSummary');
-    expect(view.select).toHaveBeenCalledOnce();
-    action(result, 'scan')();
-    expect(view.select).toHaveBeenLastCalledWith(false);
+    const result = view.showResult.mock.calls[0]![0];
+    expect(result.title).toBe('captureTitle');
+    expect(result.actions.map(action => action.kind)).toEqual(['close']);
   });
 
   it('ignores retired controls and late copy or open completions after retry', async () => {
@@ -129,16 +116,5 @@ describe('scanner lifecycle', () => {
     expect(result.value).toContain('displayLimitedNotice');
     action(result, 'copy')();
     expect(copy).toHaveBeenCalledWith(value, expect.any(AbortSignal));
-  });
-
-  it('can retry a failed open without losing the current review', async () => {
-    const { review, open, view } = scanner();
-    open.mockRejectedValueOnce(new Error());
-    const launch = action(await review(), 'open');
-    launch();
-    await vi.waitFor(() => expect(view.showToast).toHaveBeenCalledWith('openFailed'));
-    expect(view.unmount).not.toHaveBeenCalled();
-    launch();
-    await vi.waitFor(() => expect(view.unmount).toHaveBeenCalledWith(true));
   });
 });

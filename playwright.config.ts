@@ -5,17 +5,14 @@ const baseURL = 'http://127.0.0.1:' + port;
 
 export default defineConfig({
   testDir: './e2e',
-  fullyParallel: false,
   forbidOnly: Boolean(process.env.CI),
   retries: process.env.CI ? 2 : 0,
   workers: 1,
   reporter: process.env.CI ? [['line'], ['html', { open: 'never' }]] : 'list',
-  outputDir: 'test-results',
   use: {
     baseURL,
     trace: 'retain-on-failure',
     screenshot: 'only-on-failure',
-    video: 'off',
   },
   webServer: {
     command: 'node e2e/server.mjs',

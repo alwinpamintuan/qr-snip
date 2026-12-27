@@ -12,21 +12,16 @@ type CatalogEntry = Readonly<{
 }>;
 
 const query = new URLSearchParams(location.search);
-const messages: unknown[] = [];
-const state = document.querySelector<HTMLOutputElement>('#test-state')!;
 const catalog: MessageCatalog = {
   getMessage(key, substitutions) {
     if (key === '@@bidi_dir') return query.get('dir') === 'rtl' ? 'rtl' : 'ltr';
     const entry = (englishMessages as Record<string, CatalogEntry>)[key];
     if (!entry) return '';
     const values = typeof substitutions === 'string' ? [substitutions] : substitutions ?? [];
-    const placeholderValues = new Map(
-      Object.entries(entry.placeholders ?? {}).map(([name, placeholder]) => {
-        const index = Number(placeholder.content.slice(1)) - 1;
-        return [name.toUpperCase(), values[index] ?? ''] as const;
-      }),
-    );
-    const message = entry.message.replace(/\$([A-Z_]+)\$/g, (_, name: string) => placeholderValues.get(name) ?? '');
+    const message = entry.message.replace(/\$([A-Z_]+)\$/g, (_, name: string) => {
+      const token = entry.placeholders?.[name.toLowerCase()]?.content;
+      return token ? values[Number(token.slice(1)) - 1] ?? '' : '';
+    });
     return query.get('pseudo') === 'long' ? `⟦${message} · extended localized words⟧` : message;
   },
 };
@@ -59,14 +54,8 @@ function createScreenshot(): string {
   canvas.width = Math.max(800, window.innerWidth);
   canvas.height = Math.max(600, window.innerHeight);
   const context = canvas.getContext('2d')!;
-  const gradient = context.createLinearGradient(0, 0, canvas.width, canvas.height);
-  gradient.addColorStop(0, '#f7effb');
-  gradient.addColorStop(1, '#c9a8df');
-  context.fillStyle = gradient;
+  context.fillStyle = '#eee';
   context.fillRect(0, 0, canvas.width, canvas.height);
-  context.fillStyle = '#2d1738';
-  context.font = '700 44px system-ui';
-  context.fillText('Synthetic QR Snip screen', 64, 100);
   return canvas.toDataURL('image/png');
 }
 
@@ -78,9 +67,12 @@ const application = new SnipperApplication({
   decoder: new CropDecoder(() => view.snapshot, detector),
   copy: view.copy,
   open: async url => {
-    messages.push({ type: 'OPEN_RESULT', url });
-    state.textContent = JSON.stringify(messages);
-    return query.get('open') !== 'fail';
+    if (query.has('failOnce')) {
+      query.delete('failOnce');
+      throw new Error('Tab creation failed');
+    }
+    document.body.dataset.opened = url;
+    return true;
   },
 });
 application.start(createScreenshot(), {
@@ -89,6 +81,5 @@ application.start(createScreenshot(), {
   confirmOpen: query.has('confirm'),
   afterCopy: query.has('rescan') ? 'scan' : query.has('stay') ? 'stay' : DEFAULT_SETTINGS.afterCopy,
   afterOpen: query.has('keepOpen') ? 'stay' : DEFAULT_SETTINGS.afterOpen,
-  decoderDiagnostics: query.get('diagnostics') === '1',
+  decoderDiagnostics: query.has('diagnostics'),
 });
-state.textContent = 'Harness ready';

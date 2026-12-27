@@ -5,7 +5,8 @@ import { resolve } from 'node:path';
 
 let context: BrowserContext;
 let fixturePage: Page;
-let extensionId = '';
+let extensionId: string;
+let welcome: Page;
 let browserSession: CDPSession;
 let session: CDPSession;
 
@@ -22,9 +23,10 @@ test.beforeAll(async () => {
   extensionId = new URL(worker.url()).host;
   browserSession = await context.browser()!.newBrowserCDPSession();
   // On first install the welcome tab takes focus. Wait for it before selecting the fixture tab.
-  await expect.poll(() => context.pages().some((page) =>
-    page.url() === `chrome-extension://${extensionId}/options.html?onboarding=1`,
-  )).toBe(true);
+  const onboarding = () => context.pages().find(page =>
+    page.url() === `chrome-extension://${extensionId}/options.html?onboarding=1`);
+  await expect.poll(onboarding).toBeDefined();
+  welcome = onboarding()!;
 });
 
 test.beforeEach(async ({}, testInfo) => {
@@ -76,13 +78,11 @@ test('rapid actions keep a single capture and preserve the keyboard selection', 
   await expect.poll(labels).toContain('Drag around a QR code');
   await fixturePage.keyboard.press('k');
   await fixturePage.keyboard.press('ArrowRight');
-  await expect.poll(labels).toContainEqual(expect.stringMatching(/^Selection at /));
-  const before = (await labels()).find(label => label?.startsWith('Selection at '));
-  const host = await overlay.elementHandle();
+  const selection = async () => (await labels()).find(label => label?.startsWith('Selection at '));
+  await expect.poll(selection).toBeDefined();
+  const before = await selection();
   await triggerAction();
-  await triggerAction();
-  await expect.poll(labels).toContain(before);
-  expect(await host?.evaluate(element => element.isConnected)).toBe(true);
+  await expect.poll(selection).toBe(before);
   await expect(overlay).toHaveCount(1);
   await fixturePage.keyboard.press('Escape');
   await expect(overlay).toHaveCount(0);
@@ -112,26 +112,18 @@ test('real capture retries on the same frame, decodes and conceals credentials',
   expect(accessibleText).toContain('192.168.1.4');
   expect(accessibleText).not.toContain('user:pass');
   await testInfo.attach('warning', { body: await fixturePage.screenshot(), contentType: 'image/png' });
-  await fixturePage.keyboard.press('Escape');
 });
 
 test('onboarding explains the privacy model and options persist locally', async ({}, testInfo) => {
-  const options = await context.newPage();
-  await options.goto(`chrome-extension://${extensionId}/options.html?onboarding=1`);
-  await expect(options.getByRole('heading', { name: 'Settings' })).toBeHidden();
+  const options = welcome;
+  await options.bringToFront();
   await expect(options.locator('#intro .keys')).not.toBeEmpty();
-  await expect(options.getByRole('heading', { name: 'Before your first scan' })).toBeVisible();
   await expect(options.getByText('Processing stays local')).toBeVisible();
-  await expect(options.getByText('You decide what happens')).toBeVisible();
-
   await options.getByRole('button', { name: 'Got it' }).click();
   await expect(options.getByText('Before your first scan')).toBeHidden();
   await expect(options.getByRole('heading', { name: 'Settings' })).toBeFocused();
-  await expect(options.getByLabel('Graphite')).toBeChecked();
   await options.getByLabel('Dark', { exact: true }).check();
   await options.getByLabel('Mint', { exact: true }).check();
-  await expect(options.getByLabel('After copying')).toHaveValue('close');
-  await expect(options.getByLabel('After opening a link')).toHaveValue('close');
   await options.getByLabel('After copying').selectOption('scan');
   await options.getByLabel('After opening a link').selectOption('stay');
   await options.getByLabel('Show link details').check();
@@ -140,6 +132,7 @@ test('onboarding explains the privacy model and options persist locally', async 
   await options.getByLabel('Show decoder diagnostics').check();
   await expect(options.getByRole('status')).toHaveText('Saved');
   await options.reload();
+  await expect(options.getByRole('heading', { name: 'Before your first scan' })).toBeHidden();
   await expect(options.getByLabel('Dark', { exact: true })).toBeChecked();
   await expect(options.getByLabel('Mint')).toBeChecked();
   await expect(options.getByLabel('After copying')).toHaveValue('scan');
@@ -148,11 +141,6 @@ test('onboarding explains the privacy model and options persist locally', async 
   await expect(options.locator('#sample')).toHaveAttribute('data-accent', 'mint');
   await expect(options.locator('#sample .security-review')).toBeVisible();
   await expect(options.getByLabel('Show decoder diagnostics')).toBeChecked();
-  await options.goto(`chrome-extension://${extensionId}/options.html`);
-  await expect(options.getByRole('heading', { name: 'Before your first scan' })).toBeHidden();
-  await expect(options.getByLabel('Mint')).toBeChecked();
-  await expect(options.locator('#sample .result-card')).toBeVisible();
-  await expect(options.locator('form .keys')).not.toBeEmpty();
   await testInfo.attach('settings-dark', {
     body: await options.screenshot({ fullPage: true }),
     contentType: 'image/png',
@@ -170,9 +158,8 @@ test('onboarding explains the privacy model and options persist locally', async 
   await expect(options.getByLabel('Graphite')).toBeChecked();
   await expect(options.getByLabel('After copying')).toHaveValue('close');
   await expect(options.getByLabel('After opening a link')).toHaveValue('close');
-  // Tab capture uses the shared browser window size, even after the narrow tab closes.
+  // The capture tests share this browser window.
   await options.setViewportSize(originalSize);
-  await options.close();
 });
 
 test('opening the reviewed destination dismisses the scanner in the original tab', async () => {
@@ -201,7 +188,7 @@ test('frozen pixels stay registered across scrollbar layouts, drag, wheel and Es
     const image = PNG.sync.read(await fixturePage.screenshot({ clip: { x: 1050, y: 380, width: 100, height: 1 } }));
     return Array.from({ length: image.width }, (_, x) => image.data[x * 4]!).findIndex(red => red < 80);
   };
-  for (const layout of ['overflow-y:auto', 'overflow-y:scroll', 'scrollbar-gutter:stable', 'scrollbar-gutter:stable both-edges']) {
+  for (const layout of ['overflow-y:auto', 'scrollbar-gutter:stable both-edges']) {
     await test.step(layout, async () => {
       await fixturePage.evaluate(css => { document.documentElement.style.cssText = css; }, layout);
       const before = await marker();

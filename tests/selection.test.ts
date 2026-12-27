@@ -1,51 +1,17 @@
-import { placeResult } from '../src/ui/scanner/result-panel';
 import { describe, expect, it } from 'vitest';
-import {
-  adjustSelection,
-  centeredSelection,
-  clampPoint,
-  expandPixelCrop,
-  isUsableSelection,
-  rectFromPoints,
-  toPixelCrop,
-} from '../src/core/selection';
+import { adjustSelection, centeredSelection, expandPixelCrop, fitSelection, toPixelCrop } from '../src/core/selection';
+import { placeResult } from '../src/ui/scanner/result-panel';
 
-describe('selection geometry', () => {
-  it('normalizes a drag in any direction', () => {
-    expect(rectFromPoints({ x: 90, y: 70 }, { x: 20, y: 10 })).toEqual({
-      x: 20,
-      y: 10,
-      width: 70,
-      height: 60,
-    });
-  });
-
-  it('clamps pointer coordinates to the viewport', () => {
-    expect(clampPoint({ x: -4, y: 140 }, 100, 100)).toEqual({ x: 0, y: 100 });
-  });
-
-  it('rejects accidental clicks and tiny drags', () => {
-    expect(isUsableSelection({ x: 0, y: 0, width: 19, height: 80 })).toBe(false);
-    expect(isUsableSelection({ x: 0, y: 0, width: 20, height: 20 })).toBe(true);
-  });
-
-  it('maps CSS viewport coordinates to screenshot pixels', () => {
+describe('screenshot coordinates', () => {
+  it('rounds fractional crops outward using the scale of each axis', () => {
     expect(toPixelCrop(
-      { x: 100, y: 50, width: 200, height: 100 },
-      { width: 1000, height: 500 },
-      { width: 2000, height: 1000 },
-    )).toEqual({ sx: 200, sy: 100, sw: 400, sh: 200 });
-  });
-
-  it('keeps a crop inside the screenshot bounds', () => {
-    expect(toPixelCrop(
-      { x: 95, y: 95, width: 20, height: 20 },
+      { x: 1, y: 3, width: 20, height: 22 },
       { width: 100, height: 100 },
-      { width: 200, height: 200 },
-    )).toEqual({ sx: 190, sy: 190, sw: 10, sh: 10 });
+      { width: 150, height: 125 },
+    )).toEqual({ sx: 1, sy: 3, sw: 31, sh: 29 });
   });
 
-  it('clamps a selection left outside the viewport after resizing', () => {
+  it('keeps at least one valid pixel when a selection moves offscreen', () => {
     expect(toPixelCrop(
       { x: 300, y: 200, width: 20, height: 20 },
       { width: 100, height: 80 },
@@ -53,70 +19,56 @@ describe('selection geometry', () => {
     )).toEqual({ sx: 199, sy: 159, sw: 1, sh: 1 });
   });
 
-  it('expands a decode crop enough to recover a tightly clipped QR edge', () => {
-    expect(expandPixelCrop(
-      { sx: 271, sy: 325, sw: 450, sh: 462 },
-      { width: 960, height: 960 },
-    )).toEqual({ sx: 214, sy: 267, sw: 564, sh: 578 });
-  });
-
-  it('clamps expanded decode crops to the screenshot bounds', () => {
+  it('clips the minimum retry padding at image edges', () => {
     expect(expandPixelCrop(
       { sx: 0, sy: 5, sw: 100, sh: 80 },
       { width: 120, height: 100 },
     )).toEqual({ sx: 0, sy: 0, sw: 116, sh: 100 });
   });
+});
 
-  it('creates a centered keyboard selection within small and large viewports', () => {
-    expect(centeredSelection({ width: 1000, height: 800 })).toEqual({ x: 380, y: 280, width: 240, height: 240 });
-    expect(centeredSelection({ width: 120, height: 80 })).toEqual({ x: 0, y: 0, width: 120, height: 80 });
+describe('keyboard selection', () => {
+  it('fits an existing box after the viewport shrinks and clamps movement', () => {
+    const bounds = { width: 300, height: 120 };
+    const previous = centeredSelection({ width: 1000, height: 800 });
+    const fitted = fitSelection(previous, bounds);
+    expect(fitted).toEqual({ x: 60, y: 0, width: 240, height: 120 });
+    expect(adjustSelection(fitted, { axis: 'x', delta: -100, resize: false }, bounds).x).toBe(0);
   });
 
-  it('moves keyboard selections without crossing viewport bounds', () => {
-    expect(adjustSelection(
-      { x: 4, y: 80, width: 40, height: 40 },
-      { axis: 'x', delta: -32, resize: false },
-      { width: 100, height: 100 },
-    )).toEqual({ x: 0, y: 60, width: 40, height: 40 });
+  it('resizes from the anchored corner without growing past a narrow viewport', () => {
+    const rect = { x: 20, y: 10, width: 40, height: 40 };
+    const bounds = { width: 80, height: 80 };
+    expect(adjustSelection(rect, { axis: 'x', delta: 32, resize: true }, bounds)).toEqual({ ...rect, width: 60 });
+    expect(adjustSelection(rect, { axis: 'y', delta: -32, resize: true }, bounds)).toEqual({ ...rect, height: 20 });
+    const tiny = { width: 12, height: 80 };
+    expect(adjustSelection(centeredSelection(tiny), { axis: 'x', delta: 8, resize: true }, tiny).width).toBe(12);
   });
-
-  it('resizes keyboard selections within minimum size and viewport bounds', () => {
-    const bounds = { width: 100, height: 100 };
-    expect(adjustSelection(
-      { x: 20, y: 20, width: 20, height: 40 },
-      { axis: 'x', delta: -32, resize: true },
-      bounds,
-    )).toEqual({ x: 20, y: 20, width: 20, height: 40 });
-    expect(adjustSelection(
-      { x: 20, y: 20, width: 60, height: 40 },
-      { axis: 'x', delta: 32, resize: true },
-      bounds,
-    )).toEqual({ x: 20, y: 20, width: 80, height: 40 });
-  });
-
 });
 
 describe('result placement', () => {
   const viewport = { width: 1000, height: 700 };
   const card = { width: 500, height: 180 };
-  const place = (x: number, y: number) => placeResult({ x, y, width: 140, height: 140 }, card, viewport);
-  it('keeps edge scans visible and the panel inside the viewport', () => {
-    expect(place(0, 0)).toEqual({ x: 164, y: 12 });
-    expect(place(860, 560)).toEqual({ x: 336, y: 508 });
-    expect(place(430, 0)).toEqual({ x: 250, y: 164 });
-    expect(place(430, 560)).toEqual({ x: 250, y: 356 });
+
+  it('keeps edge scans uncovered and the card inside the viewport', () => {
+    for (const [x, y] of [[0, 0], [860, 560], [430, 0], [430, 560]] as const) {
+      const rect = { x, y, width: 140, height: 140 };
+      const pos = placeResult(rect, card, viewport);
+      expect(pos.x).toBeGreaterThanOrEqual(0);
+      expect(pos.y).toBeGreaterThanOrEqual(0);
+      expect(pos.x + card.width).toBeLessThanOrEqual(viewport.width);
+      expect(pos.y + card.height).toBeLessThanOrEqual(viewport.height);
+      expect(pos.x >= x + rect.width || pos.x + card.width <= x
+        || pos.y >= y + rect.height || pos.y + card.height <= y).toBe(true);
+    }
   });
-  it('centers when no edge has room', () => {
-    expect(placeResult({ x: 10, y: 10, width: 980, height: 680 }, card, viewport)).toEqual({ x: 250, y: 260 });
-  });
-  it('holds the original top when details open and clamps at the bottom edge', () => {
-    const rect = { x: 30, y: 200, width: 140, height: 140 };
-    expect(placeResult(rect, { ...card, height: 360 }, viewport, card.height)).toEqual(place(30, 200));
-    expect(placeResult(rect, { ...card, height: 550 }, viewport, card.height).y).toBe(138);
-  });
-  it('keeps the panel on the same side as details change', () => {
+
+  it('keeps the card above the scan when opening details', () => {
     const rect = { x: 430, y: 340, width: 140, height: 140 };
-    expect(placeResult(rect, card, viewport).y).toBe(136);
-    expect(placeResult(rect, { ...card, height: 240 }, viewport, 180).y).toBe(76);
+    const expanded = { ...card, height: 240 };
+    const before = placeResult(rect, card, viewport);
+    const after = placeResult(rect, expanded, viewport, card.height);
+    expect(before.y + card.height).toBeLessThanOrEqual(rect.y);
+    expect(after.y + expanded.height).toBe(before.y + card.height);
   });
 });

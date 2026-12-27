@@ -6,6 +6,7 @@ Notable changes to QR Snip are documented here. The project follows [Semantic Ve
 
 ### Fixed
 
+- Keep keyboard resizing inside the viewport even when the available space is smaller than the minimum selection size.
 - Discard captures if the tab moves to another window, navigates or becomes inactive during startup. Ignore stale or repeated capture messages.
 - Keep keyboard selections visible when the viewport shrinks and recover from interrupted pointer drags.
 - Keep unsupported links and malformed contact destinations copy-only. Copy preserves surrounding whitespace.

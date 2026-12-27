@@ -4,7 +4,7 @@ QR Snip builds Manifest V3 extensions for Chromium and Firefox with WXT. Chromiu
 
 ## Dependency boundaries
 
-The entrypoints connect browser APIs to the application. The application owns the scan lifecycle and defines the interfaces it needs. The overlay and browser adapters implement those interfaces. The [Playwright harness](../e2e/harness/main.ts) uses the same application and overlay and the production canvas cropper. It supplies a deterministic pixel detector and a local open handler.
+The entrypoints connect browser APIs to the application. The application owns the scan lifecycle and defines the interfaces it needs. The overlay and browser adapters implement those interfaces. The [Playwright harness](../e2e/harness/main.ts) uses the production application, overlay and canvas cropper. It supplies a deterministic pixel detector and a local open handler.
 
 | To change | Start here |
 | --- | --- |
@@ -15,7 +15,7 @@ The entrypoints connect browser APIs to the application. The application owns th
 | Presentation of a decode outcome or a warning | [Scan presentation](../src/application/scan-presentation.ts) and [result presenter](../src/application/result-presenter.ts) |
 | Overlay input, layout, feedback and cleanup | [Scanner UI](../src/ui/scanner/) |
 
-`pnpm typecheck` checks the whole extension and then runs a [separate TypeScript project](../tsconfig.application.json) covering application and core. The second project uses worker-compatible APIs without the DOM or WXT globals. Its explicit file list catches imports of UI, platform and entrypoint source files, including type-only imports.
+`pnpm typecheck` checks the whole extension and then runs a [separate TypeScript project](../tsconfig.application.json) covering application and core. The second project uses worker-compatible APIs without the DOM or WXT globals. Its explicit file list catches imports of UI, browser decoder and entrypoint source files, including type-only imports.
 
 ## Activation
 
@@ -40,7 +40,7 @@ Successful Copy and Open close by default. Failures and **Stay open** preserve t
 
 ## Selection and decoding
 
-`src/core/selection.ts` maps CSS viewport coordinates to the actual image width and height independently. It rounds outward and clamps to the image bounds. The first decode uses that crop. A miss can trigger one wider crop with 12.5% padding per side or at least 16 pixels, limited to the image bounds. Keyboard selections fit the current viewport on resize and retry.
+`src/core/selection.ts` maps CSS viewport coordinates to the actual image width and height independently. It rounds outward and clamps to the image bounds. The first decode uses that crop. A miss can trigger one wider crop with 12.5% padding per side or at least 16 pixels, limited to the image bounds. Keyboard selections fit the current viewport on resize and retry. Pointer handlers bind once per mount. The scanner accepts a new drag only while selecting and cancels pending redraws when selection stops.
 
 The mounted view owns the decoded PNG. Each selection reads from that same image, including retries. The cropper draws only the requested area into a bounded temporary canvas and reads its RGBA pixels. A copy of the buffer transfers to the inline worker while the source remains available for the browser-native fallback when strict page policy blocks worker startup.
 

@@ -52,7 +52,6 @@ describe('decoder worker transport', () => {
     client.destroy();
     expect(worker.terminate).toHaveBeenCalledOnce();
   });
-
 });
 
 describe('native QR decoder fallback', () => {

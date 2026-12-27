@@ -1,8 +1,8 @@
-export const SETTINGS_SCHEMA_VERSION = 3 as const;
+const SETTINGS_SCHEMA_VERSION = 3 as const;
 export const THEMES = ['system', 'light', 'dark'] as const;
 export const ACCENTS = ['graphite', 'blue', 'violet', 'mint', 'peach'] as const;
 const OPEN_BEHAVIORS = ['close', 'stay'] as const;
-export const COPY_BEHAVIORS = [...OPEN_BEHAVIORS, 'scan'] as const;
+const COPY_BEHAVIORS = [...OPEN_BEHAVIORS, 'scan'] as const;
 
 export type Settings = Readonly<{
   version: typeof SETTINGS_SCHEMA_VERSION;
@@ -49,7 +49,7 @@ export function migrateSettings(value: unknown): Settings {
 }
 
 export function isSettings(value: unknown): value is Settings {
-  if (!isRecord(value)) return false;
+  if (!isRecord(value) || value.version !== SETTINGS_SCHEMA_VERSION) return false;
   const fields = Object.entries(migrateSettings(value));
   return Object.keys(value).length === fields.length && fields.every(([key, field]) => value[key] === field);
 }

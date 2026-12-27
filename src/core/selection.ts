@@ -14,15 +14,15 @@ export type PixelCrop = Readonly<{
   sh: number;
 }>;
 
-export const MIN_SELECTION_SIZE = 20;
-export const DEFAULT_KEYBOARD_SELECTION_SIZE = 240;
+const MIN_SELECTION_SIZE = 20;
+const DEFAULT_KEYBOARD_SELECTION_SIZE = 240;
 export const KEYBOARD_SELECTION_STEP = 8;
 export const KEYBOARD_SELECTION_FAST_STEP = 32;
 const DECODE_CROP_PADDING_RATIO = .125;
 const MIN_DECODE_CROP_PADDING = 16;
 
 export type SelectionBounds = Readonly<{ width: number; height: number }>;
-export type SelectionAdjustment = Readonly<{
+type SelectionAdjustment = Readonly<{
   axis: 'x' | 'y';
   delta: number;
   resize: boolean;
@@ -49,59 +49,34 @@ export function isUsableSelection(rect: SelectionRect): boolean {
 }
 
 export function centeredSelection(bounds: SelectionBounds): SelectionRect {
-  const width = Math.max(MIN_SELECTION_SIZE, Math.min(DEFAULT_KEYBOARD_SELECTION_SIZE, bounds.width));
-  const height = Math.max(MIN_SELECTION_SIZE, Math.min(DEFAULT_KEYBOARD_SELECTION_SIZE, bounds.height));
-  return {
-    x: Math.max(0, (bounds.width - width) / 2),
-    y: Math.max(0, (bounds.height - height) / 2),
-    width,
-    height,
-  };
+  const width = Math.min(DEFAULT_KEYBOARD_SELECTION_SIZE, bounds.width);
+  const height = Math.min(DEFAULT_KEYBOARD_SELECTION_SIZE, bounds.height);
+  return { x: (bounds.width - width) / 2, y: (bounds.height - height) / 2, width, height };
 }
 
 export function fitSelection(rect: SelectionRect, bounds: SelectionBounds): SelectionRect {
   const width = Math.min(rect.width, bounds.width);
   const height = Math.min(rect.height, bounds.height);
-  return {
-    width, height,
-    x: Math.min(rect.x, bounds.width - width),
-    y: Math.min(rect.y, bounds.height - height),
-  };
+  const origin = clampPoint(rect, bounds.width - width, bounds.height - height);
+  return { ...origin, width, height };
 }
 
 export function adjustSelection(
   rect: SelectionRect,
-  adjustment: SelectionAdjustment,
+  { axis, delta, resize }: SelectionAdjustment,
   bounds: SelectionBounds,
 ): SelectionRect {
-  if (adjustment.resize) return resizeSelection(rect, adjustment, bounds);
-  const nextX = adjustment.axis === 'x' ? rect.x + adjustment.delta : rect.x;
-  const nextY = adjustment.axis === 'y' ? rect.y + adjustment.delta : rect.y;
-  return {
-    ...rect,
-    x: Math.min(Math.max(nextX, 0), Math.max(0, bounds.width - rect.width)),
-    y: Math.min(Math.max(nextY, 0), Math.max(0, bounds.height - rect.height)),
-  };
-}
+  if (!resize) return fitSelection({ ...rect, [axis]: rect[axis] + delta }, bounds);
 
-function resizeSelection(
-  rect: SelectionRect,
-  adjustment: SelectionAdjustment,
-  bounds: SelectionBounds,
-): SelectionRect {
-  const width = adjustment.axis === 'x'
-    ? Math.min(Math.max(rect.width + adjustment.delta, MIN_SELECTION_SIZE), Math.max(MIN_SELECTION_SIZE, bounds.width - rect.x))
-    : rect.width;
-  const height = adjustment.axis === 'y'
-    ? Math.min(Math.max(rect.height + adjustment.delta, MIN_SELECTION_SIZE), Math.max(MIN_SELECTION_SIZE, bounds.height - rect.y))
-    : rect.height;
-  return { ...rect, width, height };
+  const size = axis === 'x' ? 'width' : 'height';
+  const available = bounds[size] - rect[axis];
+  return { ...rect, [size]: Math.min(available, Math.max(MIN_SELECTION_SIZE, rect[size] + delta)) };
 }
 
 export function toPixelCrop(
   rect: SelectionRect,
-  viewport: Readonly<{ width: number; height: number }>,
-  image: Readonly<{ width: number; height: number }>,
+  viewport: SelectionBounds,
+  image: SelectionBounds,
 ): PixelCrop {
   if (viewport.width <= 0 || viewport.height <= 0 || image.width <= 0 || image.height <= 0) {
     throw new RangeError('Viewport and image dimensions must be positive.');
@@ -124,7 +99,7 @@ export function toPixelCrop(
 
 export function expandPixelCrop(
   crop: PixelCrop,
-  image: Readonly<{ width: number; height: number }>,
+  image: SelectionBounds,
 ): PixelCrop {
   if (image.width <= 0 || image.height <= 0) {
     throw new RangeError('Image dimensions must be positive.');

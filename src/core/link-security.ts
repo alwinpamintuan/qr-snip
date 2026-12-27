@@ -24,37 +24,21 @@ const PRIVATE_IPV4_PATTERNS = [
 export function assessLinkSecurity(url: URL): LinkSecurityAssessment {
   const risks: LinkRisk[] = [];
 
-  if (url.protocol === 'http:') {
-    risks.push({ code: 'unencrypted' });
+  const { protocol, username, password, hostname, port } = url;
+  if (protocol === 'http:') risks.push({ code: 'unencrypted' });
+  if (username || password) risks.push({ code: 'credentials' });
+  if (hostname.split('.').some(label => label.startsWith('xn--'))) {
+    risks.push({ code: 'internationalized-domain' });
   }
-
-  if (url.username || url.password) {
-    risks.push({ code: 'credentials' });
-  }
-
-  if (url.hostname.split('.').some((label) => label.startsWith('xn--'))) {
-    risks.push({
-      code: 'internationalized-domain',
-    });
-  }
-
-  if (isIpAddress(url.hostname)) {
-    risks.push({ code: 'ip-address' });
-  }
-
-  if (isLocalNetworkHost(url.hostname)) {
-    risks.push({ code: 'local-network' });
-  }
-
-  if (url.port) {
-    risks.push({ code: 'unusual-port', detail: url.port });
-  }
+  if (isIpAddress(hostname)) risks.push({ code: 'ip-address' });
+  if (isLocalNetworkHost(hostname)) risks.push({ code: 'local-network' });
+  if (port) risks.push({ code: 'unusual-port', detail: port });
 
   return {
     risks,
     hostname: {
-      ascii: url.hostname,
-      unicode: toUnicode(url.hostname),
+      ascii: hostname,
+      unicode: toUnicode(hostname),
     },
   };
 }

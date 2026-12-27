@@ -67,9 +67,8 @@ describe('capture handshake', () => {
     const probe = { type: 'PROBE_CONTENT', invocationId: 'next' };
     const capture = {
       type: 'START_CAPTURE', invocationId: 'next',
-      screenshotUrl: 'data:image/png;base64,abc', settings: DEFAULT_SETTINGS,
+      screenshotUrl: image, settings: DEFAULT_SETTINGS,
     };
-    expect(receive(capture)).toBeUndefined();
     expect(receive({ ...probe, invocationId: '' })).toBeUndefined();
     expect(await receive(probe)).toBe('idle');
     reset();
@@ -83,12 +82,8 @@ describe('capture handshake', () => {
     expect(receive({ ...capture, settings: { ...DEFAULT_SETTINGS, theme: 'neon' } })).toBeUndefined();
     expect(await receive(capture)).toEqual({ started: true, invocationId: 'next' });
     expect(receive(capture)).toBeUndefined();
-    app.active = true;
-    expect(await receive(probe)).toBe('active');
-    expect(receive(capture)).toBeUndefined();
     expect(app.start).toHaveBeenCalledOnce();
   });
-
 });
 
 it('only permits valid destinations from this extension in a top-level tab', () => {

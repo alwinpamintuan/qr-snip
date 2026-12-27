@@ -3,13 +3,13 @@ import {
   KEYBOARD_SELECTION_FAST_STEP, KEYBOARD_SELECTION_STEP, type PixelCrop, type SelectionRect,
 } from '../../core/selection';
 import type { MessageKey, Translator } from '../../core/i18n';
-import { SelectionGesture } from './selection-gesture';
+import { bindSelectionGesture } from './selection-gesture';
 import { setToolbarHidden, type Overlay } from './overlay';
 
 const viewport = () => ({ width: window.innerWidth, height: window.innerHeight });
 
 export class SelectionInput {
-  private readonly pointer: SelectionGesture;
+  private readonly cancelDrag: () => void;
   private keyboardMode = false;
   private status: 'preparing' | 'enabled' | 'paused' = 'preparing';
   private announcement?: number;
@@ -22,14 +22,16 @@ export class SelectionInput {
     onDrag: () => void,
     signal: AbortSignal,
   ) {
-    this.pointer = new SelectionGesture(ui.surface, {
+    this.cancelDrag = bindSelectionGesture(ui.surface, signal, {
       onStart: () => {
+        if (this.status !== 'enabled') return false;
         onDrag();
         this.keyboardMode = false;
         this.clearAnnouncement();
         ui.keyboard.hidden = false;
         ui.surface.classList.add('pointer');
         setToolbarHidden(ui, true);
+        return true;
       },
       onChange: rect => this.draw(rect),
       onComplete: rect => this.complete(rect),
@@ -55,8 +57,7 @@ export class SelectionInput {
     const { keyboard, surface, selection } = this.ui;
     this.status = 'enabled';
     this.rect = null;
-    this.pointer.cancel();
-    this.pointer.attach();
+    this.cancelDrag();
     this.clearAnnouncement();
     surface.classList.remove('pointer', 'toolbar-below');
     selection.classList.remove('visible');
@@ -67,7 +68,7 @@ export class SelectionInput {
     if (this.keyboardMode) {
       this.instruct(retry ? 'retryHint' : 'keyboardSelectionStarted', 'keyboardSelectionHint');
       const bounds = viewport();
-      this.draw(fitSelection(previous ?? centeredSelection(bounds), bounds));
+      this.draw(previous ? fitSelection(previous, bounds) : centeredSelection(bounds));
     } else if (retry) {
       this.instruct('retryHint', 'retryGuidance');
     } else {
@@ -78,7 +79,7 @@ export class SelectionInput {
 
   pause(): void {
     this.status = 'paused';
-    this.pointer.detach();
+    this.cancelDrag();
     this.clearAnnouncement();
     setToolbarHidden(this.ui, true);
   }

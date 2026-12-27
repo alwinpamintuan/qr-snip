@@ -13,9 +13,9 @@ Firefox lint reports an Android compatibility warning because Android support fo
 | Concern | Primary automated evidence |
 | --- | --- |
 | Application code compiles without DOM or WXT globals | `tsconfig.application.json` in `pnpm typecheck` |
-| Scanner transitions, retries and stale completions | `tests/snipper-application.test.ts` |
+| Scanner races, stale completions and copy truncation | `tests/snipper-application.test.ts` |
 | Worker transfer, response IDs, cancellation and fallback | `tests/worker-client.test.ts` |
-| Pointer, keyboard, crop geometry and panel placement | `tests/selection.test.ts` |
+| Keyboard bounds, crop geometry and panel placement | `tests/selection.test.ts` |
 | RGBA validation and resource limits | `tests/decode-pipeline.test.ts` |
 | QR compatibility and negative corpus | `tests/fixture-corpus.test.ts` |
 | Payload recognition, structured summaries and protocol allow list | `tests/result.test.ts` |
@@ -24,12 +24,14 @@ Firefox lint reports an Android compatibility warning because Android support fo
 | Locale keys, substitutions and RTL layout | `src/core/i18n.ts`, `scripts/assert-locales.mjs`, `e2e/flow.spec.ts` |
 | Built and archived permissions, worker packaging | `scripts/manifest-policy.mjs`, `scripts/assert-manifest.mjs`, `tests/manifest-policy.test.mjs` |
 | Bundle size budgets | `scripts/assert-bundle-budget.mjs` |
-| Settings defaults, validation, and migration | `tests/settings.test.ts` |
+| Preference validation and migration | `tests/settings.test.ts` |
 | Release ZIP reproducibility, metadata, and content policy | `scripts/package-release.mjs`, `scripts/inspect-release-archives.mjs` |
 | Chromium installation, settings, activation, capture, page changes and navigation | `e2e/extension.spec.ts` |
-| Chromium/Firefox critical and accessibility flows | `e2e/flow.spec.ts` |
+| Pointer and keyboard input, focus, diagnostics, clipboard and navigation decisions on both engines | `e2e/flow.spec.ts` |
 
-Add tests at the narrowest deterministic boundary. Browser behavior not represented faithfully by Vitest or the deterministic Playwright harness remains in the manual matrix.
+Choose the smallest test that would fail for the regression. Use a unit case for a new parser rule, geometry boundary or race. Use the shared browser harness for DOM interaction, layout and accessibility. Reserve installed-extension tests for behavior that depends on browser APIs, real pixels or the closed shadow root. The manual matrix covers the remaining platform checks.
+
+The browser total includes the end-to-end tests. Each shared scenario runs once in Chromium and once in Firefox. The installed extension runs in Chromium only. Use `pnpm exec playwright test --list` to see the breakdown.
 
 To refresh the README screenshot, run `pnpm check:full` and review `sample-scan.png` under `test-results/`. The Chromium extension test scans the bundled sample QR on the bundled preview background. Copy only that image to `docs/assets/sample-scan.png` after verifying the address and controls.
 

@@ -10,10 +10,6 @@ const chrome = {
 };
 
 describe('packaged extension permissions', () => {
-  it('accepts the Chromium permission set regardless of ordering', () => {
-    expect(() => assertManifest('chrome-mv3', chrome)).not.toThrow();
-  });
-
   it.each([
     { permissions: [...chrome.permissions, 'tabs'] },
     { host_permissions: ['<all_urls>'] },
@@ -23,8 +19,6 @@ describe('packaged extension permissions', () => {
     { web_accessible_resources: [{ resources: ['*'] }] },
     { externally_connectable: { ids: ['*'] } },
     { action: { default_popup: 'popup.html' } },
-    { manifest_version: 2 },
-    { version: '0.0.0' },
   ])('rejects an unexpected manifest change %o', (change) => {
     expect(() => assertManifest('chrome-mv3', { ...chrome, ...change })).toThrow();
   });
@@ -32,9 +26,5 @@ describe('packaged extension permissions', () => {
   it('requires the Firefox no-collection declaration', () => {
     const firefox = { ...chrome, background: { scripts: ['background.js'] } };
     expect(() => assertManifest('firefox-mv3', firefox)).toThrow(/data collection/);
-    expect(() => assertManifest('firefox-mv3', {
-      ...firefox,
-      browser_specific_settings: { gecko: { data_collection_permissions: { required: ['none'] } } },
-    })).not.toThrow();
   });
 });

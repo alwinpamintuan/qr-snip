@@ -1,5 +1,5 @@
 import type { ResultPresentation } from '../../application/result-presenter';
-import type { SelectionRect } from '../../core/selection';
+import type { SelectionBounds, SelectionRect } from '../../core/selection';
 import type { Translator } from '../../core/i18n';
 import { fadeOut } from '../motion';
 import { renderResult } from '../result-card';
@@ -78,9 +78,7 @@ export class ResultPanel {
   };
 }
 
-type Size = Readonly<{ width: number; height: number }>;
-
-export function placeResult(rect: SelectionRect | null, card: Size, viewport: Size, initialHeight = card.height) {
+export function placeResult(rect: SelectionRect | null, card: SelectionBounds, viewport: SelectionBounds, initialHeight = card.height) {
   const gap = 24;
   const edge = 12;
   const maxX = viewport.width - card.width - edge;

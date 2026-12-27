@@ -1,51 +1,32 @@
-import { describe, expect, it } from 'vitest';
+import { expect, it } from 'vitest';
 import { assessLinkSecurity, displayAddress } from '../src/core/link-security';
 
-describe('link security assessment', () => {
-  it('does not add friction to an ordinary HTTPS destination', () => {
-    expect(assessLinkSecurity(new URL('https://example.com/path'))).toEqual({
-      risks: [],
-      hostname: { ascii: 'example.com', unicode: 'example.com' },
-    });
-  });
-
-  it('conceals credentials even with an encoded password or repeated @', () => {
-    const address = 'https://name@org:pass%20word@example.com:8080/a?q=1#top';
-    expect(displayAddress(address, new URL(address))).toBe('https://••••@example.com:8080/a?q=1#top');
-  });
-
-  it.each([
-    ['https://user:pass@xn--pple-43d.com', ['credentials', 'internationalized-domain']],
-    ['https://192.168.1.2:8443', ['ip-address', 'local-network', 'unusual-port']],
-    ['http://example.com', ['unencrypted']],
-    ['https://user:pass@example.com', ['credentials']],
-    ['https://xn--pple-43d.com', ['internationalized-domain']],
-    ['https://127.0.0.1', ['ip-address', 'local-network']],
-    ['https://10.2.3.4', ['ip-address', 'local-network']],
-    ['https://172.31.2.4', ['ip-address', 'local-network']],
-    ['https://192.168.2.4', ['ip-address', 'local-network']],
-    ['https://printer.local', ['local-network']],
-    ['https://printer.local.', ['local-network']],
-    ['https://app.localhost.', ['local-network']],
-    ['https://[::1]', ['ip-address', 'local-network']],
-    ['https://[fd00::42]', ['ip-address', 'local-network']],
-    ['https://[fe80::1]', ['ip-address', 'local-network']],
-    ['https://[::ffff:192.168.1.1]', ['ip-address', 'local-network']],
-    ['https://example.com:8443', ['unusual-port']],
-  ])('maps the documented threat signal for %s', (url, expectedCodes) => {
-    expect(assessLinkSecurity(new URL(url)).risks.map((risk) => risk.code)).toEqual(expectedCodes);
-  });
-
-  it.each(['https://10.example.org', 'https://[2001:db8::1]', 'https://[::ffff:203.0.113.1]'])(
-    'does not flag a local network based on a partial match in %s', (url) => {
-      expect(assessLinkSecurity(new URL(url)).risks).not.toContainEqual({ code: 'local-network' });
-    },
-  );
-
-  it('provides both ASCII and Unicode hostname forms for the reviewed destination', () => {
-    expect(assessLinkSecurity(new URL('https://xn--bcher-kva.example')).hostname).toEqual({
-      ascii: 'xn--bcher-kva.example',
-      unicode: 'bücher.example',
-    });
+it('conceals encoded credentials and repeated @ while showing both forms of an IDN', () => {
+  const raw = 'https://name@org:pass%20word@xn--bcher-kva.example/a?q=1#top';
+  const url = new URL(raw);
+  expect(displayAddress(raw, url)).toBe('https://••••@xn--bcher-kva.example/a?q=1#top');
+  expect(assessLinkSecurity(url)).toEqual({
+    hostname: { ascii: 'xn--bcher-kva.example', unicode: 'bücher.example' },
+    risks: [{ code: 'credentials' }, { code: 'internationalized-domain' }],
   });
 });
+
+it('reports every applicable risk on a local HTTP address', () => {
+  expect(assessLinkSecurity(new URL('http://192.168.1.2:8443')).risks).toEqual([
+    { code: 'unencrypted' }, { code: 'ip-address' }, { code: 'local-network' },
+    { code: 'unusual-port', detail: '8443' },
+  ]);
+});
+
+it.each([
+  '127.0.0.1', '10.2.3.4', '172.31.2.4', '169.254.0.1', 'printer.local.', 'app.localhost',
+  '[::1]', '[fd00::42]', '[fe80::1]', '[::ffff:192.168.1.1]',
+])('flags local destination %s', host => {
+  expect(assessLinkSecurity(new URL(`https://${host}`)).risks).toContainEqual({ code: 'local-network' });
+});
+
+it.each(['10.example.org', '172.32.0.1', '[::ffff:203.0.113.1]'])(
+  'avoids a local warning for %s', host => {
+    expect(assessLinkSecurity(new URL(`https://${host}`)).risks).not.toContainEqual({ code: 'local-network' });
+  },
+);
