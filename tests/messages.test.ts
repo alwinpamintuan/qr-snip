@@ -1,9 +1,17 @@
 import { describe, expect, it, vi } from 'vitest';
 import { createCaptureReceiver } from '../src/application/capture-receiver';
-import { isOpenResultMessage, isProbeContentMessage, isStartCaptureMessage } from '../src/core/messages';
+import { acknowledgesCapture, isOpenResultMessage, isProbeContentMessage, isStartCaptureMessage } from '../src/core/messages';
 import { DEFAULT_SETTINGS } from '../src/core/settings';
 
 describe('runtime message guards', () => {
+  it('matches only an affirmative response from the requested invocation', () => {
+    const response = { invocationId: 'scan-1', started: true };
+    expect(acknowledgesCapture(response, 'scan-1')).toBe(true);
+    expect(acknowledgesCapture(response, 'scan-2')).toBe(false);
+    expect(acknowledgesCapture({ ...response, started: false }, 'scan-1')).toBe(false);
+    expect(acknowledgesCapture(undefined, 'scan-1')).toBe(false);
+  });
+
   it('accepts one matching capture per idle probe and forgets pending probes on page hide', async () => {
     const app = { active: false, start: vi.fn() };
     const { receive, reset } = createCaptureReceiver(app);

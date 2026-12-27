@@ -17,6 +17,13 @@ export type OpenResultMessage = {
   url: string;
 };
 
+export type CaptureAcknowledgment = { started: true; invocationId: string };
+
+export function acknowledgesCapture(value: unknown, invocationId: string): value is CaptureAcknowledgment {
+  return hasInvocationId(value) && value.invocationId === invocationId
+    && 'started' in value && value.started === true;
+}
+
 function hasInvocationId(value: unknown): value is { invocationId: string } {
   if (typeof value !== 'object' || value === null) return false;
   const id = (value as Partial<ProbeContentMessage>).invocationId;
