@@ -12,6 +12,9 @@ Firefox lint reports an Android compatibility warning because Android support fo
 
 | Concern | Primary automated evidence |
 | --- | --- |
+| Application code compiles without DOM or WXT globals | `tsconfig.application.json` in `pnpm typecheck` |
+| Scanner transitions, retries and stale completions | `tests/snipper-application.test.ts` |
+| Worker transfer, response IDs, cancellation and fallback | `tests/worker-client.test.ts`, `tests/decode-native.test.ts` |
 | Pointer and crop geometry | `tests/selection.test.ts` |
 | RGBA validation and resource limits | `tests/decode-pipeline.test.ts` |
 | QR compatibility and negative corpus | `tests/fixture-corpus.test.ts` |

@@ -40,8 +40,8 @@ Notable user-visible changes should also update the `[Unreleased]` section of [C
 
 ## Architecture and code standards
 
-- Keep privileged WebExtension APIs in `entrypoints/` or narrowly scoped adapters.
-- Keep application sequencing in `src/application/`.
+- Wire WebExtension APIs in `entrypoints/`. Keep browser implementations such as canvas decoding and worker transport in `src/platform/`.
+- Keep application sequencing in `src/application/`. The second compilation in `pnpm typecheck` checks application, core, security and localization code without WXT or DOM globals. Supply external dependencies through narrow interfaces.
 - Keep geometry, classification, message guards, and security assessment pure where possible.
 - Keep `src/ui/` responsible for presentation and gestures, not navigation policy.
 - Run CPU-intensive pixel work in the decoder worker, not on the page's main thread; keep any browser-native fallback bounded to worker startup/runtime failures.
@@ -69,6 +69,7 @@ Add tests with the change:
 - Payload classification and protocol behavior belongs in `tests/result.test.ts`.
 - Destination warnings belong in `tests/link-security.test.ts`.
 - Runtime message shapes belong in `tests/messages.test.ts`.
+- Scanner transitions and stale completions belong in `tests/snipper-application.test.ts`. Worker transport and cancellation belong in `tests/worker-client.test.ts`.
 - RGBA resource constraints belong in `tests/decode-pipeline.test.ts`.
 - Decoder compatibility belongs in `tests/fixture-corpus.test.ts` and the QR fixture manifest.
 

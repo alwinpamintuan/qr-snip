@@ -13,17 +13,19 @@ This guide applies across the repository. QR Snip is a Manifest V3 extension for
 
 | Area | Ownership |
 | --- | --- |
-| `entrypoints/background.ts` | Action, tab checks, injection, capture and privileged navigation |
-| `entrypoints/snipper.content.ts` | One listener per document and the probe/start handshake |
-| `src/application/` | Scanner lifecycle, cancellation, result presentation and settings storage |
+| `entrypoints/background.ts` | Bind extension APIs to the capture handler and validate privileged navigation |
+| `entrypoints/snipper.content.ts` | Build the scanner with its view, decoder, clipboard and messaging adapters once per document |
+| `src/application/` | Capture handshake, scanner lifecycle, result presentation, settings and interfaces for external effects |
+| `src/platform/` | Browser-specific clipboard, toolbar, canvas, worker transport and native QR detection |
 | `src/core/` and `src/security/` | Pure geometry, decoder budgets, interpreters, message guards and link assessment |
 | `src/workers/` | CPU-intensive QR decoding |
-| `src/ui/` | Shared rendering, focus, pointer and keyboard input, layout and motion |
+| `src/ui/` | Shared card rendering, styling and motion. Overlay, focus, gestures and placement live in `src/ui/scanner/` |
 | `public/_locales/en/messages.json` and `src/i18n/messages.ts` | Runtime strings and typed keys |
 | `wxt.config.ts` and `scripts/manifest-policy.mjs` | Requested permissions and independent checks of the generated manifests |
 
 ## Preserve these behaviors
 
+- Keep application and core code independent of the DOM, WXT globals and browser adapters. `pnpm typecheck` enforces this using `tsconfig.application.json`. Supply new effects through the entrypoints.
 - Start on an explicit action. Repeated activation preserves the current frame and result. Drop stale captures and asynchronous completions after navigation, retry or dismissal.
 - Keep the permission set at `activeTab`, `scripting` and `storage`. A deliberate change needs a security review, manifest assertions and updated disclosures.
 - Never persist, log or upload screenshots, crops or decoded content. Store only validated preferences. Use synthetic fixtures and reserved example domains for tests and evidence.

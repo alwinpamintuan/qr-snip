@@ -2,13 +2,41 @@
 
 QR Snip builds Manifest V3 extensions for Chromium and Firefox with WXT. Chromium runs the background as a service worker. Firefox runs a background script. Both use the same TypeScript entrypoints.
 
+## Dependency boundaries
+
+The entrypoints connect browser APIs to the application. The application owns the scan lifecycle and defines the interfaces it needs. The overlay and browser adapters implement those interfaces. The [Playwright harness](../e2e/harness/main.ts) uses the same application and overlay with a deterministic decoder and a local open handler.
+
+| To change | Start here |
+| --- | --- |
+| Activation, injection order and tab checks | [Capture handler](../src/application/capture.ts) and [background wiring](../entrypoints/background.ts) |
+| Scan state, retry and completion behavior | [SnipperApplication](../src/application/snipper-application.ts) and [view contract](../src/application/scanner-view.ts) |
+| Crop geometry, budgets and QR recognition | [Core algorithms](../src/core/) |
+| Canvas, worker lifecycle or native detection | [Browser decoder](../src/platform/decoder/) and [worker protocol](../src/workers/protocol.ts) |
+| Presentation of a decode outcome or a warning | [Scan presentation](../src/application/scan-presentation.ts) and [result presenter](../src/application/result-presenter.ts) |
+| Overlay input, layout, feedback and cleanup | [Scanner UI](../src/ui/scanner/) |
+
+`pnpm typecheck` checks the whole extension and then runs a [separate TypeScript project](../tsconfig.application.json) covering application, core, security and localization. The second project uses worker-compatible APIs without the DOM or WXT globals. Its explicit file list catches imports of UI, platform and entrypoint source files, including type-only imports.
+
 ## Activation
 
-1. `entrypoints/background.ts` handles the action and shortcut. A per-tab set prevents overlapping startups and clears in `finally`.
+1. `entrypoints/background.ts` binds the toolbar action and shortcut to `createCaptureHandler`. The handler prevents overlapping startups per tab and clears its lock in `finally`.
 2. A `PROBE_CONTENT` message checks the top frame. A missing receiver triggers runtime injection and a second probe. An idle document remembers the latest invocation ID. Active scanners retain their existing frame across background worker restarts.
 3. The background checks the active tab, window and URL before and after capturing a visible PNG. The top frame receives `START_CAPTURE` with the image, settings and invocation ID. The [capture receiver](../src/application/capture-receiver.ts) consumes a matching ID once and clears pending probes on page hide.
-4. `entrypoints/snipper.content.ts` registers one listener per document. Its `SnipperApplication` owns the current screenshot, gesture adapters and decode cancellation. It moves through idle, preparing, selecting, decoding and result states. Retry returns to selection on the original frame.
-5. Dismissal or page hide aborts decoding, detaches listeners, removes the host and releases the capture. Asynchronous copy, open and decode callbacks check that the current request still owns the UI.
+4. `entrypoints/snipper.content.ts` registers one listener per document and supplies the view, decoder, translator, clipboard and navigation functions.
+
+## Scanner lifecycle
+
+| State | Accepted event | Next state |
+| --- | --- | --- |
+| Idle | Start with a fresh frame after dismissal finishes | Preparing |
+| Preparing | Snapshot loads or fails | Selecting or result with recovery instructions |
+| Selecting | Pointer or keyboard completes a crop | Decoding |
+| Decoding | Miss with diagnostics off | Selecting on the same frame |
+| Decoding | Success, diagnostic miss or error | Result |
+| Result | Retry or copy with **Scan again** | Selecting on the same frame |
+| Any active state | Escape, Close or page hide | Idle |
+
+Successful Copy and Open close by default. Failures and **Stay open** preserve the result. Each async operation checks the identity of the state that started it. Retiring a review invalidates its controls and aborts pending clipboard fallback. Closing also terminates the decoder and aborts the mounted view's event listeners and observers. Tests drive these transitions [without a browser](../tests/snipper-application.test.ts).
 
 ## Selection and decoding
 
@@ -33,7 +61,7 @@ The content script sends `OPEN_RESULT` only after an explicit action. The backgr
 ## Preferences and presentation
 
 - `src/core/settings.ts` validates and migrates settings. `src/application/settings-store.ts` reads and writes one local settings record.
-- `SnipperView` mounts a closed shadow root and owns focus, selection feedback, announcements and responsive card placement. The Playwright harness uses an open root with synthetic inputs.
+- `SnipperView` mounts a closed shadow root. Each mount gets a fresh set of DOM references, selection input, result panel and feedback timers. The Playwright harness uses an open root with synthetic inputs.
 - `src/ui/theme-tokens.ts` and `src/ui/motion.ts` share color and interaction rules across surfaces. Runtime strings come from the typed English catalog under `public/_locales`.
 
 Run [the full checks](QA.md) after changing a runtime boundary. The [release workflow](MAINTAINING.md) packages the same builds those checks exercise.
