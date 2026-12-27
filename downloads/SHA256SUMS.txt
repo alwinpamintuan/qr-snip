@@ -1,0 +1,2 @@
+d2714f88031c70fc3218f672d4e9c89a335c4da8188ceb3a3892a999f0e7479e  qr-snip-0.3.2-chrome-mv3.zip
+28d1e4eba5456e34225b8c05c9f4ef49d191ef4e29434ee88fe2ef4db39e64f7  qr-snip-0.3.2-firefox-mv3.zip

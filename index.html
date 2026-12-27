@@ -1,0 +1,290 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>QR Snip — Scan QR codes on your screen</title>
+  <meta name="description" content="Draw a box around a QR code in your browser. Inspect links, Wi-Fi networks and contacts on your device with QR Snip for Chromium and Firefox.">
+  <link rel="icon" href="assets/icon.png">
+  <link rel="stylesheet" href="site.css">
+  <script defer src="site.js"></script>
+</head>
+<body>
+  <header class="wrap">
+    <a class="brand" href="index.html"><img src="assets/icon.svg" width="38" height="38" alt="">QR Snip</a>
+    <nav aria-label="Main">
+      <a href="#how">How it works</a>
+      <a href="#privacy">Privacy</a>
+      <a href="releases.html">Releases <svg aria-hidden="true"
+  class="lucide lucide-arrow-up-right"
+  xmlns="http://www.w3.org/2000/svg"
+  width="24"
+  height="24"
+  viewBox="0 0 24 24"
+  fill="none"
+  stroke="currentColor"
+  stroke-width="2"
+  stroke-linecap="round"
+  stroke-linejoin="round"
+>
+  <path d="M7 7h10v10" />
+  <path d="M7 17 17 7" />
+</svg>
+</a>
+    </nav>
+    <div class="themes" role="radiogroup" aria-label="Theme">
+      <label title="System theme"><input type="radio" name="theme" value="system" aria-label="System theme" checked><span><svg aria-hidden="true"
+  class="lucide lucide-monitor"
+  xmlns="http://www.w3.org/2000/svg"
+  width="24"
+  height="24"
+  viewBox="0 0 24 24"
+  fill="none"
+  stroke="currentColor"
+  stroke-width="2"
+  stroke-linecap="round"
+  stroke-linejoin="round"
+>
+  <rect width="20" height="14" x="2" y="3" rx="2" />
+  <line x1="8" x2="16" y1="21" y2="21" />
+  <line x1="12" x2="12" y1="17" y2="21" />
+</svg>
+</span></label>
+      <label title="Light theme"><input type="radio" name="theme" value="light" aria-label="Light theme"><span><svg aria-hidden="true"
+  class="lucide lucide-sun"
+  xmlns="http://www.w3.org/2000/svg"
+  width="24"
+  height="24"
+  viewBox="0 0 24 24"
+  fill="none"
+  stroke="currentColor"
+  stroke-width="2"
+  stroke-linecap="round"
+  stroke-linejoin="round"
+>
+  <circle cx="12" cy="12" r="4" />
+  <path d="M12 2v2" />
+  <path d="M12 20v2" />
+  <path d="m4.93 4.93 1.41 1.41" />
+  <path d="m17.66 17.66 1.41 1.41" />
+  <path d="M2 12h2" />
+  <path d="M20 12h2" />
+  <path d="m6.34 17.66-1.41 1.41" />
+  <path d="m19.07 4.93-1.41 1.41" />
+</svg>
+</span></label>
+      <label title="Dark theme"><input type="radio" name="theme" value="dark" aria-label="Dark theme"><span><svg aria-hidden="true"
+  class="lucide lucide-moon"
+  xmlns="http://www.w3.org/2000/svg"
+  width="24"
+  height="24"
+  viewBox="0 0 24 24"
+  fill="none"
+  stroke="currentColor"
+  stroke-width="2"
+  stroke-linecap="round"
+  stroke-linejoin="round"
+>
+  <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z" />
+</svg>
+</span></label>
+    </div>
+  </header>
+  <main>
+    <div class="hero">
+      <h1>Scan QR codes on your screen.</h1>
+      <p>Draw a box around a code in Chrome, Edge, Brave or Firefox.</p>
+      <div class="actions">
+        <a class="button primary" href="releases.html"><svg aria-hidden="true"
+  class="lucide lucide-download"
+  xmlns="http://www.w3.org/2000/svg"
+  width="24"
+  height="24"
+  viewBox="0 0 24 24"
+  fill="none"
+  stroke="currentColor"
+  stroke-width="2"
+  stroke-linecap="round"
+  stroke-linejoin="round"
+>
+  <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+  <polyline points="7 10 12 15 17 10" />
+  <line x1="12" x2="12" y1="15" y2="3" />
+</svg>
+ Download QR Snip</a>
+        <button class="button" id="try" type="button"><svg aria-hidden="true"
+  class="lucide lucide-scan"
+  xmlns="http://www.w3.org/2000/svg"
+  width="24"
+  height="24"
+  viewBox="0 0 24 24"
+  fill="none"
+  stroke="currentColor"
+  stroke-width="2"
+  stroke-linecap="round"
+  stroke-linejoin="round"
+>
+  <path d="M3 7V5a2 2 0 0 1 2-2h2" />
+  <path d="M17 3h2a2 2 0 0 1 2 2v2" />
+  <path d="M21 17v2a2 2 0 0 1-2 2h-2" />
+  <path d="M7 21H5a2 2 0 0 1-2-2v-2" />
+</svg>
+ Try a scan</button>
+      </div>
+    </div>
+
+    <section id="demo" aria-label="Interactive demo">
+      <div id="sample"></div>
+      <noscript><img class="fallback" src="assets/sample-scan.png" width="815" height="360" alt="QR Snip showing example.com beside a selected QR code."></noscript>
+      <div class="controls group">
+        <button type="button" id="replay"><svg aria-hidden="true"
+  class="lucide lucide-rotate-ccw"
+  xmlns="http://www.w3.org/2000/svg"
+  width="24"
+  height="24"
+  viewBox="0 0 24 24"
+  fill="none"
+  stroke="currentColor"
+  stroke-width="2"
+  stroke-linecap="round"
+  stroke-linejoin="round"
+>
+  <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" />
+  <path d="M3 3v5h5" />
+</svg>
+ <span>Replay</span></button>
+        <div class="themes samples" role="radiogroup" aria-label="Sample code">
+          <label><input type="radio" name="code" value="link" checked><span>Link</span></label>
+          <label><input type="radio" name="code" value="wifi"><span>Wi-Fi</span></label>
+          <label><input type="radio" name="code" value="contact"><span>Contact</span></label>
+        </div>
+        <div class="accents" role="radiogroup" aria-label="Accent color"></div>
+      </div>
+      <p class="privacy-note"><svg aria-hidden="true"
+  class="lucide lucide-shield-check"
+  xmlns="http://www.w3.org/2000/svg"
+  width="24"
+  height="24"
+  viewBox="0 0 24 24"
+  fill="none"
+  stroke="currentColor"
+  stroke-width="2"
+  stroke-linecap="round"
+  stroke-linejoin="round"
+>
+  <path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z" />
+  <path d="m9 12 2 2 4-4" />
+</svg>
+ QR Snip reads codes locally and saves no scan history.</p>
+    </section>
+
+    <div class="guide">
+      <section id="how">
+        <h2>How it works</h2>
+        <div class="group">
+          <div class="field">
+            <div>
+              <h3>Freeze the tab</h3>
+              <p>Click QR Snip in your browser toolbar or use the shortcut.</p>
+            </div>
+            <div class="keys"><kbd id="modifier">Ctrl</kbd><kbd>Shift</kbd><kbd>Q</kbd></div>
+          </div>
+          <div class="field">
+            <div>
+              <h3>Draw around one code</h3>
+              <p>Leave a little space on each side. Press K to select with the keyboard.</p>
+            </div>
+            <kbd>K</kbd>
+          </div>
+          <div class="field">
+            <div>
+              <h3>Review the result</h3>
+              <p>Copy the contents, open the link, or press Esc to close.</p>
+            </div>
+            <kbd>Esc</kbd>
+          </div>
+        </div>
+      </section>
+      <section id="privacy">
+        <h2>Privacy and permissions</h2>
+        <div class="group">
+          <details open>
+            <summary class="field">What does QR Snip capture? <svg aria-hidden="true"
+  class="lucide lucide-chevron-down"
+  xmlns="http://www.w3.org/2000/svg"
+  width="24"
+  height="24"
+  viewBox="0 0 24 24"
+  fill="none"
+  stroke="currentColor"
+  stroke-width="2"
+  stroke-linecap="round"
+  stroke-linejoin="round"
+>
+  <path d="m6 9 6 6 6-6" />
+</svg>
+</summary>
+            <p>When you start a scan, QR Snip captures the visible part of the tab. It reads your selection first and may try a small margin around it. The frame stays in memory so you can scan again. Closing the scanner or leaving the page clears it.</p>
+          </details>
+          <details>
+            <summary class="field">What gets saved or shared? <svg aria-hidden="true"
+  class="lucide lucide-chevron-down"
+  xmlns="http://www.w3.org/2000/svg"
+  width="24"
+  height="24"
+  viewBox="0 0 24 24"
+  fill="none"
+  stroke="currentColor"
+  stroke-width="2"
+  stroke-linecap="round"
+  stroke-linejoin="round"
+>
+  <path d="m6 9 6 6 6-6" />
+</svg>
+</summary>
+            <p>QR Snip saves only your preferences. It checks links locally without visiting them. Copy sends the original value to your clipboard. Open sends the destination to your browser or another app.</p>
+          </details>
+          <details>
+            <summary class="field">Why does it need browser permissions? <svg aria-hidden="true"
+  class="lucide lucide-chevron-down"
+  xmlns="http://www.w3.org/2000/svg"
+  width="24"
+  height="24"
+  viewBox="0 0 24 24"
+  fill="none"
+  stroke="currentColor"
+  stroke-width="2"
+  stroke-linecap="round"
+  stroke-linejoin="round"
+>
+  <path d="m6 9 6 6 6-6" />
+</svg>
+</summary>
+            <p><code>activeTab</code> grants temporary access to the current tab. <code>scripting</code> displays the scanner on demand. <code>storage</code> keeps your preferences.</p>
+          </details>
+        </div>
+      </section>
+    </div>
+  </main>
+  <footer class="wrap">
+    <a class="brand" href="index.html"><img src="assets/icon.svg" width="25" height="25" alt="">QR Snip</a>
+    <a href="releases.html">Releases · v0.3.2 <svg aria-hidden="true"
+  class="lucide lucide-arrow-up-right"
+  xmlns="http://www.w3.org/2000/svg"
+  width="24"
+  height="24"
+  viewBox="0 0 24 24"
+  fill="none"
+  stroke="currentColor"
+  stroke-width="2"
+  stroke-linecap="round"
+  stroke-linejoin="round"
+>
+  <path d="M7 7h10v10" />
+  <path d="M7 17 17 7" />
+</svg>
+</a>
+  </footer>
+</body>
+</html>
