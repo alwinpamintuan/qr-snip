@@ -11,6 +11,7 @@ Notable changes to QR Snip are documented here. The project follows [Semantic Ve
 
 ### Fixed
 
+- Keep the demo buttons and accent colors inside the toolbar at tablet widths, with each sample name on one line.
 - Keep keyboard resizing inside the viewport even when the available space is smaller than the minimum selection size.
 - Discard captures if the tab moves to another window, navigates or becomes inactive during startup. Ignore stale or repeated capture messages.
 - Keep keyboard selections visible when the viewport shrinks and recover from interrupted pointer drags.

@@ -77,6 +77,7 @@ try {
       await expect(card).toBeVisible();
 
       await page.emulateMedia({ reducedMotion: 'reduce' });
+      await checkDemoToolbar(page);
       await page.setViewportSize({ width: 390, height: 844 });
       await page.getByRole('radio', { name: 'Dark theme' }).check();
       await page.getByRole('radio', { name: 'Mint' }).check();
@@ -159,6 +160,30 @@ try {
   }
 } finally {
   await server.close();
+}
+
+async function checkDemoToolbar(page) {
+  // The Settings stylesheet caps the demo at 580px through the tablet breakpoint.
+  for (const width of [320, 531, 532, 760, 761, 773, 860, 861, 1024]) {
+    await page.setViewportSize({ width, height: 898 });
+    const issues = await page.locator('.controls').evaluate(toolbar => {
+      const bounds = toolbar.getBoundingClientRect();
+      const problems = [];
+      for (const group of toolbar.children) {
+        const rect = group.getBoundingClientRect();
+        if (rect.left < bounds.left || rect.right > bounds.right) problems.push(group.className || group.id);
+      }
+      const range = document.createRange();
+      for (const label of toolbar.querySelectorAll('.samples span')) {
+        range.selectNodeContents(label);
+        if (range.getClientRects().length > 1 || label.scrollWidth > label.clientWidth) {
+          problems.push(label.textContent);
+        }
+      }
+      return problems;
+    });
+    assert.deepEqual(issues, [], 'Demo controls must fit at ' + width + 'px');
+  }
 }
 
 async function checkImageInput(page, card) {
