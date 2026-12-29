@@ -1,6 +1,6 @@
 # QR Snip
 
-[![CI](https://github.com/alwinpamintuan/qr-snip/actions/workflows/ci.yml/badge.svg)](https://github.com/alwinpamintuan/qr-snip/actions/workflows/ci.yml) · [Download builds](https://github.com/alwinpamintuan/qr-snip/releases) · [Privacy](PRIVACY.md) · [Get help](SUPPORT.md)
+[![CI](https://github.com/alwinpamintuan/qr-snip/actions/workflows/ci.yml/badge.svg)](https://github.com/alwinpamintuan/qr-snip/actions/workflows/ci.yml) · [Try the demo](https://alwinpamintuan.github.io/qr-snip/) · [Download builds](https://alwinpamintuan.github.io/qr-snip/releases.html) · [Privacy](PRIVACY.md) · [Get help](SUPPORT.md)
 
 **Scan a QR code already on your screen.** Click QR Snip, draw a box around the code and review what it contains. Decoding runs in your browser, even offline. You decide whether to copy the result or open a link.
 
@@ -8,12 +8,12 @@
 
 ## Install
 
-Choose a build from [GitHub Releases](https://github.com/alwinpamintuan/qr-snip/releases). These are unsigned development builds. Download the browser ZIP and compare its SHA-256 hash with the matching line in `SHA256SUMS.txt` before installing.
+Choose a browser ZIP on the [Releases page](https://alwinpamintuan.github.io/qr-snip/releases.html) or in [GitHub Releases](https://github.com/alwinpamintuan/qr-snip/releases). Compare the file’s SHA-256 hash with the matching line in `SHA256SUMS.txt`. These unsigned builds require manual installation.
 
 | Browser | Steps |
 | --- | --- |
 | Chrome, Edge or Brave | Extract the ZIP ending in `-chrome-mv3.zip`. Open `chrome://extensions`, `edge://extensions` or `brave://extensions`. Enable **Developer mode**, choose **Load unpacked** and select the folder containing `manifest.json`. Pin QR Snip to the toolbar. |
-| Firefox 140+ on desktop | Open `about:debugging#/runtime/this-firefox`, choose **Load Temporary Add-on** and select the ZIP ending in `-firefox-mv3.zip`. Firefox removes temporary add-ons when it closes. |
+| Firefox 140+ on desktop | Keep the ZIP ending in `-firefox-mv3.zip` compressed. Open `about:debugging`, select **This Firefox**, choose **Load Temporary Add-on** and select the ZIP. Repeat after restarting Firefox. |
 
 ## Try a scan
 

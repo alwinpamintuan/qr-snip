@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'none'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; worker-src 'self' blob:; object-src 'none'; base-uri 'none'">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>QR Snip — Scan QR codes on your screen</title>
+  <meta name="description" content="Draw a box around a QR code in your browser. Inspect links, Wi-Fi networks and contacts on your device with QR Snip for Chromium and Firefox.">
+  <link rel="icon" href="assets/icon.png">
+  <link rel="stylesheet" href="site.css">
+  <script defer src="site.js"></script>
+</head>
+<body>
+  <header class="wrap">
+    <a class="brand" href="index.html"><img src="assets/icon.svg" width="38" height="38" alt="">QR Snip</a>
+    <nav aria-label="Main">
+      <a href="#how">How it works</a>
+      <a href="#privacy">Privacy</a>
+      <a href="releases.html">Releases</a>
+      <a href="https://github.com/alwinpamintuan/qr-snip" aria-label="GitHub repository">{{icon:github}}</a>
+    </nav>
+    <div class="themes" role="radiogroup" aria-label="Theme">
+      <label title="System theme"><input type="radio" name="theme" value="system" aria-label="System theme" checked><span>{{icon:monitor}}</span></label>
+      <label title="Light theme"><input type="radio" name="theme" value="light" aria-label="Light theme"><span>{{icon:sun}}</span></label>
+      <label title="Dark theme"><input type="radio" name="theme" value="dark" aria-label="Dark theme"><span>{{icon:moon}}</span></label>
+    </div>
+  </header>
+  <main>
+    <div class="hero">
+      <h1>Scan QR codes on your screen.</h1>
+      <p>Draw a box around a code in Chrome, Edge, Brave or Firefox.</p>
+      <div class="actions">
+        <a class="button primary" id="download" href="releases.html">{{icon:download}} <span>Download QR Snip</span></a>
+        <button class="button" id="try" type="button">{{icon:scan}} Try a scan</button>
+      </div>
+    </div>
+
+    <section id="demo" aria-label="Interactive demo">
+      <div class="stage">
+        <div id="sample"></div>
+        <div class="key-guide">
+          <button type="button" id="use-keys"><kbd data-key="k">K</kbd> Select with keyboard</button>
+          <span><kbd data-key="Shift">Shift</kbd> Resize</span>
+          <span><kbd data-key="Enter">Enter</kbd> Scan</span>
+          <span><kbd data-key="Escape">Esc</kbd> Close</span>
+        </div>
+        <div id="drop-hint" hidden>{{icon:image-plus}} Drop an image to scan</div>
+      </div>
+      <noscript><img class="fallback" src="assets/sample-scan.png" width="815" height="360" alt="QR Snip showing example.com beside a selected QR code."></noscript>
+      <div class="controls group">
+        <button type="button" id="replay">{{icon:rotate-ccw}} <span>Replay</span></button>
+        <div class="themes samples" role="radiogroup" aria-label="Sample code">
+          <label><input type="radio" name="code" value="link" checked><span>Link</span></label>
+          <label><input type="radio" name="code" value="wifi"><span>Wi-Fi</span></label>
+          <label><input type="radio" name="code" value="contact"><span>Contact</span></label>
+          <label><input type="radio" name="code" value="warning"><span>Warning</span></label>
+          <label><input type="radio" name="code" value="calendar"><span>Calendar</span></label>
+          <label><input type="radio" name="code" value="location"><span>Location</span></label>
+        </div>
+        <div class="accents" role="radiogroup" aria-label="Accent color"></div>
+      </div>
+      <div class="image-tools">
+        <input type="file" id="image" accept="image/png,image/jpeg,image/webp" hidden>
+        <button type="button" id="choose">{{icon:image-plus}} <span>Choose image</span></button>
+        <span id="drop-label">Drop or paste a screenshot</span>
+        <button type="button" id="clear" hidden>{{icon:x}} Clear image</button>
+        <p class="privacy-note">{{icon:shield-check}} Images stay on this device.</p>
+      </div>
+      <p id="scan-status" aria-live="polite"></p>
+    </section>
+
+    <div class="guide">
+      <section id="how">
+        <h2>How it works</h2>
+        <div class="group">
+          <div class="field">
+            <div>
+              <h3>Freeze the tab</h3>
+              <p>Click QR Snip in your browser toolbar or use the shortcut.</p>
+            </div>
+            <div class="keys"><kbd id="modifier" data-key="Control">Ctrl</kbd><kbd data-key="Shift">Shift</kbd><kbd data-key="q">Q</kbd></div>
+          </div>
+          <div class="field">
+            <div>
+              <h3>Draw around one code</h3>
+              <p>Press K to select with the keyboard. Move with the arrows, resize with Shift and press Enter to scan.</p>
+            </div>
+            <kbd data-key="k">K</kbd>
+          </div>
+          <div class="field">
+            <div>
+              <h3>Review the result</h3>
+              <p>Copy the contents, open the link, or press Esc to close.</p>
+            </div>
+            <kbd data-key="Escape">Esc</kbd>
+          </div>
+        </div>
+      </section>
+      <section id="privacy">
+        <h2>Privacy and permissions</h2>
+        <div class="group">
+          <details open>
+            <summary class="field">What does QR Snip capture? {{icon:chevron-down}}</summary>
+            <p>When you start a scan, QR Snip captures the visible part of the tab. It reads your selection first and may try a small margin around it. The frame stays in memory so you can scan again. Closing the scanner or leaving the page clears it.</p>
+          </details>
+          <details>
+            <summary class="field">What gets saved or shared? {{icon:chevron-down}}</summary>
+            <p>QR Snip saves only your preferences. It checks links locally without visiting them. Copy sends the original value to your clipboard. Open sends the destination to your browser or another app.</p>
+          </details>
+          <details>
+            <summary class="field">Can I scan my own screenshot here? {{icon:chevron-down}}</summary>
+            <p>Choose, drop or paste a PNG, JPEG or WebP image up to 12 MB. Your browser reads it locally. You can draw a box to scan a smaller area. Clear the image when you’re done. This page never captures your tab or reads your clipboard in the background.</p>
+          </details>
+          <details>
+            <summary class="field">Why does it need browser permissions? {{icon:chevron-down}}</summary>
+            <p><code>activeTab</code> grants temporary access to the current tab. <code>scripting</code> displays the scanner on demand. <code>storage</code> keeps your preferences.</p>
+          </details>
+        </div>
+      </section>
+    </div>
+  </main>
+  <footer class="wrap">
+    <a class="brand" href="index.html"><img src="assets/icon.svg" width="25" height="25" alt="">QR Snip</a>
+    <a href="https://github.com/alwinpamintuan/qr-snip">{{icon:github}} GitHub</a>
+    <a href="releases.html">Releases · v{{version}} {{icon:arrow-up-right}}</a>
+  </footer>
+</body>
+</html>

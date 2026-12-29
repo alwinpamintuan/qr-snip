@@ -31,6 +31,16 @@ The [tag workflow](../.github/workflows/release.yml) verifies the source and cre
 
 The 90-day Actions artifact also contains the Firefox review source, SBOM and release notes. Keep these out of the release downloads. If a release is faulty, document the issue and ship a new patch version. Keep published tags immutable.
 
+## Publish the product site
+
+Publish the reviewed draft on GitHub to refresh [QR Snip](https://alwinpamintuan.github.io/qr-snip/). The [Pages workflow](../.github/workflows/pages.yml) runs on publication, including prereleases. Creating a tag or saving a draft leaves the live site unchanged. For a retry or a site-only update, run **Publish QR Snip site** manually from `main`.
+
+The workflow picks the most recently published release by publication time. It reads the latest three sets of public notes, verifies both browser ZIPs against the release's `SHA256SUMS.txt` and tests the packaged site in Chromium and Firefox. Missing files, a checksum mismatch or a failed test stop deployment. Fix the release assets or publish a corrected release, then check the run and the [live downloads](https://alwinpamintuan.github.io/qr-snip/releases.html).
+
+The HTML templates and packaging scripts live on `main`. The reviewed scanner bundle, stylesheet and images come from `site.js`, `site.css` and `assets/` on [`gh-pages`](https://github.com/alwinpamintuan/qr-snip/tree/gh-pages). Only those frontend files are reused. The workflow always supplies fresh HTML and downloads. To change the demo, review the new static build, update those frontend files together, then dispatch the workflow. Keep source archives and review artifacts out of the public site.
+
+Use **GitHub Actions** as the Pages source and allow `main` and version tags in the `github-pages` deployment environment.
+
 ## Browser stores
 
 Store submission is opt-in. When `ENABLE_STORE_SUBMISSIONS` is `true`, the tag workflow requests each environment independently after creating the draft. Each job inspects the retained packages again before using its environment secrets. Configure required reviewers before enabling submission.

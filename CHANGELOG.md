@@ -4,6 +4,11 @@ Notable changes to QR Snip are documented here. The project follows [Semantic Ve
 
 ## [Unreleased]
 
+### Added
+
+- Scan a local image on the product site by choosing, dropping or pasting it. Try six sample codes, including a flagged link, and use the keyboard to select a crop.
+- Find browser-specific downloads, illustrated installation instructions, checksums and recent release notes on the site. The Pages workflow can deploy verified packages on release publication.
+
 ### Fixed
 
 - Keep keyboard resizing inside the viewport even when the available space is smaller than the minimum selection size.

@@ -16,6 +16,12 @@ QR Snip makes no network request to inspect a destination. It stores only prefer
 - **Open** and **Open anyway** pass the reviewed destination to the browser or configured app. That action can contact a website or start a mail or phone app. A web address may include sign-in information or tracking parameters.
 - **Scan again** reuses the current frame. Close the scanner and activate it again for a fresh image.
 
+## Website demo
+
+The website scans bundled examples or an image you deliberately choose, paste or drop. It uses an in-memory image and a local decoder. No scan data is uploaded or saved. **Clear image**, Escape, choosing an example or leaving the page releases the image and result. Copy and Open work as described above.
+
+The site checks your browser type locally to suggest a package. It keeps only your selected theme and accent in session storage for the current tab. These settings are separate from the extension’s preferences.
+
 ## Permissions
 
 | Permission | Use |

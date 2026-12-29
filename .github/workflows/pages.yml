@@ -1,0 +1,83 @@
+name: Publish QR Snip site
+
+on:
+  workflow_dispatch:
+  release:
+    types: [published]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: qr-snip-pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    if: github.event_name == 'release' || github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: refs/heads/main
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - name: Check out the reviewed frontend
+        uses: actions/checkout@v7
+        with:
+          ref: refs/heads/gh-pages
+          path: .output/reviewed
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /assets/
+            /site.css
+            /site.js
+      - name: Download the most recently published release, including prereleases
+        id: release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          # Re-read publication order so rerunning an older event cannot roll the site back.
+          gh api --paginate --slurp "repos/$GH_REPO/releases?per_page=100" |
+            jq -e 'add | map(select(.draft == false and .published_at != null)) |
+              sort_by(.published_at, .id) | reverse | .[:3] |
+              map({tag_name, published_at, draft, body})' > .output/published.json
+          tag=$(jq -er '.[0].tag_name' .output/published.json)
+          if [[ ! "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
+            echo "::error::Expected a version tag such as v0.3.2"
+            exit 1
+          fi
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          version="${tag#v}"
+          gh release download "$tag" --dir .output/releases \
+            --pattern "qr-snip-$version-chrome-mv3.zip" \
+            --pattern "qr-snip-$version-firefox-mv3.zip" --pattern SHA256SUMS.txt
+      - name: Verify checksums and render pages
+        run: node scripts/package-site.mjs
+      - run: pnpm exec playwright install --with-deps chromium firefox
+      - name: Test the scanner, instructions and published downloads
+        env:
+          RELEASE_TAG: ${{ steps.release.outputs.tag }}
+        run: node scripts/test-site.mjs "$RELEASE_TAG"
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: .output/site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

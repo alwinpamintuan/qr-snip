@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>Releases — QR Snip</title>
+  <meta name="description" content="Get QR Snip for desktop Chrome, Edge, Brave or Firefox. Follow the illustrated installation guide and see what changed in recent releases.">
+  <link rel="icon" href="assets/icon.png">
+  <link rel="stylesheet" href="site.css">
+  <script defer src="site.js"></script>
+</head>
+<body class="releases">
+  <header class="wrap">
+    <a class="brand" href="index.html"><img src="assets/icon.svg" width="38" height="38" alt="">QR Snip</a>
+    <a href="index.html">{{icon:arrow-left}} Back to home</a>
+  </header>
+  <main>
+    <div class="hero">
+      <h1>Download QR Snip</h1>
+      <p>{{buildLabel}} · Manual installation on desktop</p>
+    </div>
+    <section id="installer" class="group" aria-label="Browser installation">
+      <div role="radiogroup" aria-label="Browser" class="themes segmented">
+        <label><input type="radio" name="browser" value="chrome" checked><span>Chrome</span></label>
+        <label><input type="radio" name="browser" value="edge"><span>Edge</span></label>
+        <label><input type="radio" name="browser" value="brave"><span>Brave</span></label>
+        <label><input type="radio" name="browser" value="firefox"><span>Firefox</span></label>
+      </div>
+      <div class="install-download">
+        <div>
+          <h2 id="browser-title">Chrome</h2>
+          <p id="package-info">Extract the unsigned ZIP to a folder you’ll keep.</p>
+        </div>
+        <a class="button primary" id="chromium-zip" href="downloads/{{chrome}}" download>{{icon:download}} Download Chromium ZIP</a>
+        <a class="button primary" id="firefox-zip" href="downloads/{{firefox}}" download hidden>{{icon:download}} Download Firefox ZIP</a>
+      </div>
+      <div class="walkthrough" aria-live="polite">
+        <h3 id="step-one">Open the extensions page</h3>
+        <p>Paste this address into your browser’s address bar.</p>
+        <button type="button" id="copy-address" class="button">
+          <code id="address">chrome://extensions</code>
+          <span>{{icon:copy}} Copy</span>
+        </button>
+        <h3 id="step-two">Turn on Developer mode</h3>
+        <p id="step-help">Use the switch at the top right. Choose <strong>Load unpacked</strong>.</p>
+        <figure class="browser-shot" data-browser="chrome">
+          <img src="assets/chrome.png" alt="Chrome Extensions with Developer mode enabled and Load unpacked on the left.">
+        </figure>
+        <h3 id="step-three">Select the extracted folder</h3>
+        <p id="finish">Choose the folder containing manifest.json. Then pin QR Snip to your toolbar.</p>
+      </div>
+    </section>
+    <noscript>
+      <div class="group">
+        <p>For Chrome, Edge or Brave, <a href="downloads/{{chrome}}" download>download the Chromium ZIP</a>, extract it, open your extensions manager, turn on Developer mode and load the unpacked folder.</p>
+        <p>For Firefox 140+, <a href="downloads/{{firefox}}" download>download the Firefox ZIP</a>. Open about:debugging, choose This Firefox and load the ZIP as a temporary add-on. Repeat after restarting Firefox.</p>
+      </div>
+    </noscript>
+    <aside>
+      <div class="group">
+        <div class="field">
+          <p>Check your ZIP’s SHA-256 hash before installing.</p>
+          <a class="button" href="downloads/SHA256SUMS.txt" download>{{icon:download}} SHA256SUMS.txt</a>
+        </div>
+      </div>
+    </aside>
+    <section class="history">
+      <h2>Release history</h2>
+      <div class="group">{{history}}</div>
+      <a href="https://github.com/alwinpamintuan/qr-snip/releases">All releases on GitHub {{icon:arrow-up-right}}</a>
+    </section>
+  </main>
+  <footer class="wrap">
+    <a href="index.html#how">How it works</a>
+    <a href="index.html#privacy">Privacy</a>
+    <a href="index.html#demo">Try a scan {{icon:arrow-right}}</a>
+  </footer>
+</body>
+</html>
