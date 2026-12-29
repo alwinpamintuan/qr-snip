@@ -254,16 +254,28 @@ h1 { font-size: clamp(36px, 5.25vw, 56px); line-height: 1.1; font-weight: 650; l
   background: var(--qr-raised); box-shadow: var(--qr-shadow), var(--qr-highlight); font: 600 15px/1.3 var(--qr-typography-font-family); }
 .button.primary { background: var(--qr-button); color: var(--qr-on-primary); box-shadow: var(--qr-depth); }
 #demo, .releases main { width: min(100%, 844px); margin-inline: auto; }
+#demo { container: demo / inline-size; }
 #sample, .fallback { width: 100%; height: clamp(360px, 43vh, 414px); aspect-ratio: auto; border-radius: 22px; }
 #sample { background-position: center 36%; container-type: size; }
 .fallback { object-fit: contain; height: auto; }
 .controls { margin-top: 14px; min-height: 64px; display: grid; grid-template-columns: auto 1fr auto; gap: 22px; }
-.samples { grid-template-columns: repeat(6, 1fr); width: 100%; }
+.samples { grid-template-columns: repeat(6, minmax(0, 1fr)); width: 100%; }
 .samples::before { width: calc((100% - 6px) / 6); transform: translateX(calc(var(--index, 0) * 100%)); }
-.samples span { padding: 7px 4px; }
+.samples span { padding: 7px 4px; white-space: nowrap; }
 .samples:not(:has(:checked))::before { opacity: 0; }
 .accents { justify-self: end; }
 #replay { justify-self: start; margin-left: -7px; padding-inline: 10px; gap: 7px; background: transparent; }
+/* The Settings layout caps the demo width on tablets. Fit controls to the demo itself. */
+@container demo (width < 800px) {
+  .controls { grid-template-columns: auto 1fr; gap: 8px 12px; padding: 12px 12px 8px; }
+  .samples { grid-row: 1; grid-column: 1 / -1; }
+  .samples span { font-size: 13px; padding-block: 9px; }
+}
+@container demo (width < 500px) {
+  .samples { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .samples::before { width: calc((100% - 6px)/3); height: calc((100% - 6px)/2);
+    transform: translate(calc(var(--column, 0) * 100%), calc(var(--row, 0) * 100%)); }
+}
 .privacy-note { margin: 18px auto 0; justify-content: center; gap: 7px; font-size: 13px; }
 .guide { display: grid; gap: 30px; grid-template-columns: 1fr 1fr; align-items: start; }
 .guide { margin-top: 64px; }
@@ -319,9 +331,6 @@ aside .button { min-height: 38px; font-size: 14px; padding-inline: 12px; }
   .guide { grid-template-columns: 1fr; }
   .guide, .releases main { max-width: 592px; margin-inline: auto; }
   .releases main { width: calc(100% - 48px); }
-  .controls { grid-template-columns: auto 1fr auto; gap: 10px; padding-inline: 12px; }
-  .samples span { font-size: 13px; }
-  .samples { justify-self: center; }
   header.wrap, nav { gap: 20px; }
 }
 @media (max-width: 760px) {
@@ -336,11 +345,6 @@ aside .button { min-height: 38px; font-size: 14px; padding-inline: 12px; }
   .actions { gap: 10px; margin-top: 20px; }
   .button, a.button { padding-inline: 14px; font-size: 14px; gap: 6px; }
   #sample { height: 378px; border-radius: 18px; }
-  .controls { grid-template-columns: auto 1fr; gap: 12px; padding-block: 12px; }
-  .samples { grid-row: 1; grid-column: 1 / -1; width: 100%; grid-template-columns: repeat(3, 1fr); }
-  .samples::before { width: calc((100% - 6px)/3); height: calc((100% - 6px)/2);
-    transform: translate(calc(var(--column, 0) * 100%), calc(var(--row, 0) * 100%)); }
-  .samples span { padding-block: 8px; }
   .privacy-note { font-size: 12px; align-items: flex-start; text-wrap: balance; }
   .guide { margin-top: 40px; }
   footer.wrap { margin-top: 34px; }
@@ -357,7 +361,6 @@ aside .button { min-height: 38px; font-size: 14px; padding-inline: 12px; }
   .button, a.button { font-size: 13px; padding-inline: 10px; }
   .accents { gap: 7px; }
   .accents span { width: 22px; height: 22px; }
-  .controls { gap: 8px; }
   footer.wrap { gap: 12px; font-size: 13px; }
 }
 @media (scripting: none) {
@@ -424,8 +427,6 @@ footer.wrap :last-child { margin-left: 0; }
   .image-tools { justify-content: center; column-gap: 9px; row-gap: 0; }
   .image-tools .privacy-note { width: 100%; margin: 0; }
   .image-tools button, #drop-label { font-size: 13px; }
-  .controls { padding-bottom: 8px; }
-  .samples span { padding-block: 9px; }
   nav a[aria-label] { display: none; }
   footer.wrap { justify-content: center; }
   .hero { margin: 30px auto 24px; }
