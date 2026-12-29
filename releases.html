@@ -5,8 +5,20 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="light dark">
   <title>Releases — QR Snip</title>
-  <meta name="description" content="Download QR Snip for Chromium or Firefox on desktop and follow the manual installation guide.">
-  <link rel="icon" href="assets/icon.png">
+  <meta name="description" content="Get QR Snip for desktop Chrome, Edge, Brave or Firefox. Follow the illustrated installation guide and see what changed in recent releases.">
+  <link rel="canonical" href="https://alwinpamintuan.github.io/qr-snip/releases.html">
+  <link rel="icon" sizes="16x16" href="assets/icon-16.png">
+  <link rel="icon" sizes="32x32" href="assets/icon.png">
+  <link rel="apple-touch-icon" href="assets/touch.png">
+  <meta property="og:title" content="Releases — QR Snip">
+  <meta property="og:description" content="Get QR Snip for desktop Chrome, Edge, Brave or Firefox. Follow the illustrated installation guide and see what changed in recent releases.">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://alwinpamintuan.github.io/qr-snip/releases.html">
+  <meta property="og:image" content="https://alwinpamintuan.github.io/qr-snip/assets/social.png">
+  <meta property="og:image:width" content="1280">
+  <meta property="og:image:height" content="640">
+  <meta property="og:image:alt" content="QR Snip. Scan what’s already on your screen.">
+  <meta name="twitter:card" content="summary_large_image">
   <link rel="stylesheet" href="site.css">
   <script defer src="site.js"></script>
 </head>
@@ -33,14 +45,21 @@
   <main>
     <div class="hero">
       <h1>Download QR Snip</h1>
-      <p>Version 0.3.2 for desktop browsers. Both ZIPs are unsigned and require a manual install.</p>
-      <p>The demo previews a newer design. The icon and controls look different in this release.</p>
+      <p>Version 0.3.2 · Manual installation on desktop</p>
     </div>
-    <div class="packages">
-      <section>
-        <h2>Chrome, Edge &amp; Brave</h2>
-        <div class="group">
-          <a class="button primary" href="downloads/qr-snip-0.3.2-chrome-mv3.zip" download><svg aria-hidden="true"
+    <section id="installer" class="group" aria-label="Browser installation">
+      <div role="radiogroup" aria-label="Browser" class="themes segmented">
+        <label><input type="radio" name="browser" value="chrome" checked><span>Chrome</span></label>
+        <label><input type="radio" name="browser" value="edge"><span>Edge</span></label>
+        <label><input type="radio" name="browser" value="brave"><span>Brave</span></label>
+        <label><input type="radio" name="browser" value="firefox"><span>Firefox</span></label>
+      </div>
+      <div class="install-download">
+        <div>
+          <h2 id="browser-title">Chrome</h2>
+          <p id="package-info">Extract the unsigned ZIP to a folder you’ll keep.</p>
+        </div>
+        <a class="button primary" id="chromium-zip" href="downloads/qr-snip-0.3.2-chrome-mv3.zip" download><svg aria-hidden="true"
   class="lucide lucide-download"
   xmlns="http://www.w3.org/2000/svg"
   width="24"
@@ -57,18 +76,7 @@
   <line x1="12" x2="12" y1="15" y2="3" />
 </svg>
  Download Chromium ZIP</a>
-          <ol>
-            <li>Extract the ZIP to a folder you’ll keep.</li>
-            <li>Open <code>chrome://extensions</code>, <code>edge://extensions</code> or <code>brave://extensions</code> in your browser.</li>
-            <li>Turn on <strong>Developer mode</strong>. Choose <strong>Load unpacked</strong> and select the folder containing <code>manifest.json</code>.</li>
-            <li>Pin QR Snip to your toolbar.</li>
-          </ol>
-        </div>
-      </section>
-      <section>
-        <h2>Firefox 140+</h2>
-        <div class="group">
-          <a class="button primary" href="downloads/qr-snip-0.3.2-firefox-mv3.zip" download><svg aria-hidden="true"
+        <a class="button primary" id="firefox-zip" href="downloads/qr-snip-0.3.2-firefox-mv3.zip" download hidden><svg aria-hidden="true"
   class="lucide lucide-download"
   xmlns="http://www.w3.org/2000/svg"
   width="24"
@@ -85,20 +93,48 @@
   <line x1="12" x2="12" y1="15" y2="3" />
 </svg>
  Download Firefox ZIP</a>
-          <ol>
-            <li>Keep the ZIP compressed.</li>
-            <li>Open <code>about:debugging</code> in Firefox and choose <strong>This Firefox</strong>.</li>
-            <li>Choose <strong>Load Temporary Add-on</strong> and select the downloaded ZIP.</li>
-            <li>Repeat after restarting Firefox. The unsigned add-on lasts for the current session.</li>
-          </ol>
-        </div>
-      </section>
-    </div>
+      </div>
+      <div class="walkthrough" aria-live="polite">
+        <h3 id="step-one">Open the extensions page</h3>
+        <p>Paste this address into your browser’s address bar.</p>
+        <button type="button" id="copy-address" class="button">
+          <code id="address">chrome://extensions</code>
+          <span><svg aria-hidden="true"
+  class="lucide lucide-copy"
+  xmlns="http://www.w3.org/2000/svg"
+  width="24"
+  height="24"
+  viewBox="0 0 24 24"
+  fill="none"
+  stroke="currentColor"
+  stroke-width="2"
+  stroke-linecap="round"
+  stroke-linejoin="round"
+>
+  <rect width="14" height="14" x="8" y="8" rx="2" ry="2" />
+  <path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2" />
+</svg>
+ Copy</span>
+        </button>
+        <h3 id="step-two">Turn on Developer mode</h3>
+        <p id="step-help">Use the switch at the top right. Choose <strong>Load unpacked</strong>.</p>
+        <figure class="browser-shot" data-browser="chrome">
+          <img src="assets/chrome.png" alt="Chrome Extensions with Developer mode enabled and Load unpacked on the left.">
+        </figure>
+        <h3 id="step-three">Select the extracted folder</h3>
+        <p id="finish">Choose the folder containing manifest.json. Then pin QR Snip to your toolbar.</p>
+      </div>
+    </section>
+    <noscript>
+      <div class="group">
+        <p>For Chrome, Edge or Brave, <a href="downloads/qr-snip-0.3.2-chrome-mv3.zip" download>download the Chromium ZIP</a>, extract it, open your extensions manager, turn on Developer mode and load the unpacked folder.</p>
+        <p>For Firefox 140+, <a href="downloads/qr-snip-0.3.2-firefox-mv3.zip" download>download the Firefox ZIP</a>. Open about:debugging, choose This Firefox and load the ZIP as a temporary add-on. Repeat after restarting Firefox.</p>
+      </div>
+    </noscript>
     <aside>
-      <h2>Verify your download</h2>
       <div class="group">
         <div class="field">
-          <p>Compare your ZIP’s SHA-256 hash with the matching entry before installing.</p>
+          <p>Check your ZIP’s SHA-256 hash before installing.</p>
           <a class="button" href="downloads/SHA256SUMS.txt" download><svg aria-hidden="true"
   class="lucide lucide-download"
   xmlns="http://www.w3.org/2000/svg"
@@ -119,6 +155,70 @@
         </div>
       </div>
     </aside>
+    <section class="history">
+      <h2>Release history</h2>
+      <div class="group"><details><summary class="field">v0.3.2<time datetime="2026-12-13">Dec 13, 2026</time><svg aria-hidden="true"
+  class="lucide lucide-chevron-down"
+  xmlns="http://www.w3.org/2000/svg"
+  width="24"
+  height="24"
+  viewBox="0 0 24 24"
+  fill="none"
+  stroke="currentColor"
+  stroke-width="2"
+  stroke-linecap="round"
+  stroke-linejoin="round"
+>
+  <path d="m6 9 6 6 6-6" />
+</svg>
+</summary><p>Keep the captured page aligned on sites that reserve space for scrollbars. Prevent scrolling behind the scanner. Smooth the transition into selection, show progress inside the frame and keep the page steady through results and retry. Close the scanner after a successful copy or open by default. Settings let you keep either result open. Upgrading resets the previous Stay open copy default to Close and preserves Scan again.</p></details>
+<details><summary class="field">v0.3.1<time datetime="2026-12-13">Dec 13, 2026</time><svg aria-hidden="true"
+  class="lucide lucide-chevron-down"
+  xmlns="http://www.w3.org/2000/svg"
+  width="24"
+  height="24"
+  viewBox="0 0 24 24"
+  fill="none"
+  stroke="currentColor"
+  stroke-width="2"
+  stroke-linecap="round"
+  stroke-linejoin="round"
+>
+  <path d="m6 9 6 6 6-6" />
+</svg>
+</summary><p>Review the destination beside the selected code. Expand details and warnings as needed. Choose a theme and accent, preview settings, and configure confirmation before opening and what happens after copying. Retry missed scans on the same frame. Repeating the shortcut keeps the current selection or result intact.</p></details>
+<details><summary class="field">v0.2.4<time datetime="2026-07-31">Jul 31, 2026</time><svg aria-hidden="true"
+  class="lucide lucide-chevron-down"
+  xmlns="http://www.w3.org/2000/svg"
+  width="24"
+  height="24"
+  viewBox="0 0 24 24"
+  fill="none"
+  stroke="currentColor"
+  stroke-width="2"
+  stroke-linecap="round"
+  stroke-linejoin="round"
+>
+  <path d="m6 9 6 6 6-6" />
+</svg>
+</summary><p>Keep repeated toolbar activations from recapturing and progressively darkening an open QR Snip overlay Limit public GitHub release assets to the Chromium and Firefox packages plus checksums; retain review and attestation inputs only in the time-limited workflow artifact</p></details></div>
+      <a href="https://github.com/alwinpamintuan/qr-snip/releases">All releases on GitHub <svg aria-hidden="true"
+  class="lucide lucide-arrow-up-right"
+  xmlns="http://www.w3.org/2000/svg"
+  width="24"
+  height="24"
+  viewBox="0 0 24 24"
+  fill="none"
+  stroke="currentColor"
+  stroke-width="2"
+  stroke-linecap="round"
+  stroke-linejoin="round"
+>
+  <path d="M7 7h10v10" />
+  <path d="M7 17 17 7" />
+</svg>
+</a>
+    </section>
   </main>
   <footer class="wrap">
     <a href="index.html#how">How it works</a>
